@@ -590,26 +590,27 @@ class SiakadDatabaseSeeder extends Seeder
             ]
         );
 
-        // J. Mahasiswa
-        User::updateOrCreate(
-            ['username' => '20241320009'],
-            [
-                'name' => 'MOCHAMAD FAUZAN ALFIKRI SUTISNA PUTRA',
-                'email' => 'fauzan@mhs.ukri.ac.id',
-                'role' => User::ROLE_MAHASISWA,
-                'password' => Hash::make('password'),
-            ]
-        );
+        // J. Mahasiswa (buat akun login untuk seluruh data mahasiswa di $studentsData)
+        $mhsUtamaUser = null;
+        foreach ($studentsData as $st) {
+            $studentUser = User::updateOrCreate(
+                ['username' => $st['npm']],
+                [
+                    'name' => $st['name'],
+                    'email' => $st['email'],
+                    'role' => User::ROLE_MAHASISWA,
+                    'faculty' => 'Fakultas Sains dan Terapan',
+                    'department' => $st['department'],
+                    'entry_year' => 2022,
+                    'semester' => 6,
+                    'password' => Hash::make('password'),
+                ]
+            );
 
-        $mhsUtamaUser = User::updateOrCreate(
-            ['email' => 'mahasiswa@ukri.ac.id'],
-            [
-                'name' => 'Mahasiswa Utama UKRI',
-                'username' => '2210631170000',
-                'role' => User::ROLE_MAHASISWA,
-                'password' => Hash::make('password'),
-            ]
-        );
+            if ($st['npm'] === '2210631170000') {
+                $mhsUtamaUser = $studentUser;
+            }
+        }
 
         // 7. Periode Akademik Aktif
         AcademicPeriod::updateOrCreate(
