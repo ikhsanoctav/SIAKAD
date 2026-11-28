@@ -298,24 +298,25 @@ const perwalianError = computed(() => page.props.errors?.perwalian || '');
                     <div
                         v-for="group in availableBySemester"
                         :key="`sem-group-${group.semester}`"
-                        class="overflow-x-auto border border-slate-200 rounded-2xl"
+                        class="overflow-x-auto border border-slate-200 rounded-2xl shadow-2xs"
                     >
-                        <div class="px-4 py-2.5 bg-slate-100 border-b border-slate-200 flex items-center justify-between">
-                            <span class="text-xs font-black text-slate-900 uppercase tracking-wider">
-                                📚 Semester {{ group.semester }}
+                        <div class="px-4 py-2.5 bg-slate-100/90 border-b border-slate-200 flex items-center justify-between">
+                            <span class="inline-flex items-center gap-2 text-xs font-black text-slate-900 uppercase tracking-wider">
+                                <span class="px-2 py-0.5 rounded-md bg-[#8B1419] text-white text-[10px]">SEM {{ group.semester }}</span>
+                                <span>Semester {{ group.semester }}</span>
                             </span>
-                            <span class="text-[11px] font-bold text-slate-500">
-                                {{ group.items.length }} Mata Kuliah
+                            <span class="text-[11px] font-bold text-slate-600 font-mono">
+                                {{ group.items.length }} Matkul &bull; {{ group.items.reduce((s, x) => s + Number(x.course?.credits || 0), 0) }} SKS
                             </span>
                         </div>
-                        <table class="w-full text-left text-xs border-collapse">
+                        <table class="w-full min-w-[720px] table-fixed text-left text-xs border-collapse">
                             <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase text-[10px]">
                                 <tr>
-                                    <th class="py-2.5 px-3.5 text-center w-14">Ambil</th>
-                                    <th class="py-2.5 px-4">Mata Kuliah</th>
-                                    <th class="py-2.5 px-4">Dosen Pengampu</th>
-                                    <th class="py-2.5 px-3 text-center">Jadwal &amp; Ruang</th>
-                                    <th class="py-2.5 px-3 text-center">SKS</th>
+                                    <th class="py-2.5 px-3 text-center w-14">Ambil</th>
+                                    <th class="py-2.5 px-4 w-[38%]">Mata Kuliah</th>
+                                    <th class="py-2.5 px-4 w-[26%]">Dosen Pengampu</th>
+                                    <th class="py-2.5 px-3 text-center w-[22%]">Jadwal &amp; Ruang</th>
+                                    <th class="py-2.5 px-3 text-center w-20">SKS</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100">
@@ -326,7 +327,7 @@ const perwalianError = computed(() => page.props.errors?.perwalian || '');
                                     class="transition"
                                     :class="canSelectClass(cc) ? 'hover:bg-red-50/40 cursor-pointer' : 'opacity-50 cursor-not-allowed'"
                                 >
-                                    <td class="py-2.5 px-3.5 text-center" @click.stop>
+                                    <td class="py-2.5 px-3 text-center" @click.stop>
                                         <input
                                             type="checkbox"
                                             :checked="false"
@@ -336,13 +337,13 @@ const perwalianError = computed(() => page.props.errors?.perwalian || '');
                                         />
                                     </td>
                                     <td class="py-2.5 px-4">
-                                        <div class="font-black text-slate-900">{{ cc.course?.code }} - {{ cc.course?.name }}</div>
-                                        <div class="text-[10px] text-slate-500">{{ cc.course?.department }} &bull; Kelas {{ cc.class_code }}</div>
+                                        <div class="font-black text-slate-900 truncate">{{ cc.course?.code }} - {{ cc.course?.name }}</div>
+                                        <div class="text-[10px] text-slate-500 truncate">{{ cc.course?.department }} &bull; Kelas {{ cc.class_code }}</div>
                                     </td>
-                                    <td class="py-2.5 px-4 font-medium text-slate-800">{{ cc.lecturer?.name || '-' }}</td>
+                                    <td class="py-2.5 px-4 font-medium text-slate-800 truncate">{{ cc.lecturer?.name || '-' }}</td>
                                     <td class="py-2.5 px-3 text-center">
                                         <span class="font-mono font-bold text-red-700">{{ cc.schedule_day }}</span>, {{ cc.schedule_time }}
-                                        <div class="text-[10px] text-slate-500">{{ cc.room }}</div>
+                                        <div class="text-[10px] text-slate-500 truncate">{{ cc.room }}</div>
                                     </td>
                                     <td class="py-2.5 px-3 text-center font-mono font-black text-slate-900">
                                         {{ cc.course?.credits || 0 }} SKS
@@ -367,15 +368,15 @@ const perwalianError = computed(() => page.props.errors?.perwalian || '');
                     </div>
 
                     <div class="overflow-x-auto border border-emerald-200 rounded-2xl bg-emerald-50/20">
-                        <table class="w-full text-left text-xs border-collapse">
+                        <table class="w-full min-w-[720px] table-fixed text-left text-xs border-collapse">
                             <thead class="bg-emerald-50 border-b border-emerald-200 text-emerald-900 font-bold uppercase text-[10px]">
                                 <tr>
-                                    <th class="py-2.5 px-3.5 text-center w-14">Dipilih</th>
-                                    <th class="py-2.5 px-4">Mata Kuliah</th>
-                                    <th class="py-2.5 px-4">Dosen Pengampu</th>
-                                    <th class="py-2.5 px-3 text-center">Jadwal</th>
-                                    <th class="py-2.5 px-3 text-center">SKS</th>
-                                    <th class="py-2.5 px-3 text-right">Aksi</th>
+                                    <th class="py-2.5 px-3 text-center w-14">Dipilih</th>
+                                    <th class="py-2.5 px-4 w-[38%]">Mata Kuliah</th>
+                                    <th class="py-2.5 px-4 w-[26%]">Dosen Pengampu</th>
+                                    <th class="py-2.5 px-3 text-center w-[22%]">Jadwal</th>
+                                    <th class="py-2.5 px-3 text-center w-20">SKS</th>
+                                    <th class="py-2.5 px-3 text-right w-20">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-emerald-100">
