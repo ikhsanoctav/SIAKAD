@@ -146,6 +146,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/api-gateway', [SiakadPortalController::class, 'apiGateway'])->name('siakad.api-gateway');
 
     Route::post('/study-plans/{studyPlan}/toggle-approval', [SiakadPortalController::class, 'toggleApproval'])->name('siakad.study-plans.toggle');
+    Route::post('/perwalian/submit', [SiakadPortalController::class, 'submitPerwalian'])->name('siakad.perwalian.submit');
 
     // Presensi Kelas & Perkuliahan (Mode Barcode QR & Manual Dropdown)
     Route::post('/classes/meetings/{meeting}/open-qr', [SiakadPortalController::class, 'openQrSession'])->name('siakad.attendance.open-qr');

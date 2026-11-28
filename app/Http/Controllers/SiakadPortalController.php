@@ -434,6 +434,77 @@ class SiakadPortalController extends Controller
     }
 
     /**
+     * Mahasiswa Mengajukan Perwalian / KRS (otomatis sesuai periode Ganjil/Genap, maksimal 24 SKS).
+     */
+    public function submitPerwalian(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'class_ids' => ['required', 'array', 'min:1'],
+            'class_ids.*' => ['integer', 'exists:course_classes,id'],
+            'notes' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $user = $request->user();
+        $student = Student::where('npm', $user->username)->orWhere('email', $user->email)->first();
+
+        if (! $student) {
+            return back()->withErrors(['perwalian' => 'Data mahasiswa tidak ditemukan untuk akun ini.']);
+        }
+
+        $period = AcademicPeriod::current();
+        $semesterType = $period?->semester_type ?? 'Genap';
+        $academicYear = $period?->academic_year ?? '2025/2026';
+        $expectOdd = strcasecmp($semesterType, 'Ganjil') === 0;
+
+        $selectedClasses = CourseClass::with('course')->whereIn('id', $data['class_ids'])->get();
+
+        foreach ($selectedClasses as $cc) {
+            $courseSem = (int) ($cc->course?->semester ?? 0);
+            $isOdd = $courseSem % 2 === 1;
+            if ($courseSem > 0 && $isOdd !== $expectOdd) {
+                return back()->withErrors([
+                    'perwalian' => "Mata kuliah {$cc->course?->name} (Semester {$courseSem}) tidak sesuai dengan periode aktif ({$semesterType}).",
+                ]);
+            }
+        }
+
+        $totalCredits = (int) $selectedClasses->sum(fn (CourseClass $cc) => (int) ($cc->course?->credits ?? 0));
+
+        if ($totalCredits > 24) {
+            return back()->withErrors([
+                'perwalian' => "Total SKS yang dipilih ({$totalCredits} SKS) melebihi batas maksimal 24 SKS per semester.",
+            ]);
+        }
+
+        $studyPlan = StudyPlan::updateOrCreate(
+            [
+                'student_id' => $student->id,
+                'academic_year' => $academicYear,
+                'semester_type' => $semesterType,
+            ],
+            [
+                'total_credits' => $totalCredits,
+                'status' => 'submitted',
+                'submitted_at' => now(),
+                'approved_at' => null,
+                'advisor_id' => $student->advisor_id,
+                'advisor_notes' => $data['notes'] ?? 'Pengajuan perwalian menunggu ACC Dosen Wali.',
+            ]
+        );
+
+        $studyPlan->items()->delete();
+        foreach ($selectedClasses as $cc) {
+            $studyPlan->items()->create([
+                'siakad_krs_id' => 'KRS-'.$student->npm.'-'.$cc->id,
+                'course_class_id' => $cc->id,
+                'status' => 'active',
+            ]);
+        }
+
+        return back()->with('success', "Pengajuan Perwalian ({$totalCredits} SKS • {$selectedClasses->count()} mata kuliah) berhasil dikirim ke Dosen Wali.");
+    }
+
+    /**
      * Buka Sesi Presensi Barcode / QR Code (Dosen / Asdos)
      * Hanya diizinkan sesuai jadwal hari & jam mata kuliah, atau pada kelas pengganti yang sudah disetujui.
      */

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\CourseClass;
+use App\Models\Student;
 use App\Models\User;
 use Carbon\Carbon;
 use Database\Seeders\SiakadDatabaseSeeder;
@@ -428,5 +429,31 @@ class MultiRoleAuthTest extends TestCase
             ->post(route('siakad.attendance.open-qr', $replacementMeeting))
             ->assertSessionHasNoErrors();
         $this->assertTrue((bool) $replacementMeeting->fresh()->is_qr_active);
+    }
+
+    /**
+     * Test bahwa mahasiswa dapat mengajukan perwalian sesuai periode aktif (Ganjil/Genap) maks 24 SKS.
+     */
+    public function test_student_can_submit_perwalian_matching_period_up_to_24_sks(): void
+    {
+        $this->seed(SiakadDatabaseSeeder::class);
+
+        $studentUser = User::where('username', '2210631170001')->firstOrFail();
+        $evenClass = CourseClass::whereHas('course', fn ($q) => $q->whereIn('semester', [2, 4, 6, 8]))->firstOrFail();
+
+        $this->actingAs($studentUser)
+            ->post(route('siakad.perwalian.submit'), [
+                'class_ids' => [$evenClass->id],
+                'notes' => 'Mohon ACC perwalian semester Genap',
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $student = Student::where('npm', '2210631170001')->firstOrFail();
+        $this->assertDatabaseHas('study_plans', [
+            'student_id' => $student->id,
+            'status' => 'submitted',
+            'semester_type' => 'Genap',
+        ]);
     }
 }
