@@ -38,6 +38,10 @@ class SiakadPortalController extends Controller
     private function getCommonData(): array
     {
         $lecturers = Lecturer::withCount(['advisees', 'courseClasses'])->get();
+        $academicPeriod = AcademicPeriod::current();
+        $activeYear = $academicPeriod?->academic_year ?? '2025/2026';
+        $activeSemesterType = $academicPeriod?->semester_type ?? 'Genap';
+
         $classes = CourseClass::with([
             'course',
             'lecturer',
@@ -45,12 +49,12 @@ class SiakadPortalController extends Controller
             'studyPlanItems.studentGrade',
             'meetings.attendances.student',
         ])
-            ->where('academic_year', '2025/2026')
-            ->where('semester_type', 'Genap')
+            ->where('academic_year', $activeYear)
+            ->where('semester_type', $activeSemesterType)
             ->get();
         $studyPlans = StudyPlan::with(['student.advisor', 'advisor', 'items.courseClass.course', 'items.courseClass.lecturer', 'items.studentGrade'])
-            ->where('academic_year', '2025/2026')
-            ->where('semester_type', 'Genap')
+            ->where('academic_year', $activeYear)
+            ->where('semester_type', $activeSemesterType)
             ->get();
         $courses = Course::withCount('courseClasses')->get();
 
@@ -58,7 +62,6 @@ class SiakadPortalController extends Controller
         $activeRole = $currentUser ? ((request()->hasSession() ? request()->session()->get('active_role') : null) ?: $currentUser->role) : null;
         $applyTuScope = $currentUser && $activeRole === User::ROLE_TU;
 
-        $academicPeriod = AcademicPeriod::current();
         $auditLogs = AuditLog::latest('created_at')->limit(25)->get();
         $dispensations = Dispensation::with(['student', 'wr2Approver', 'keuanganValidator'])->latest()->get();
         $studentBills = StudentBill::with(['student', 'payments'])->latest()->get();

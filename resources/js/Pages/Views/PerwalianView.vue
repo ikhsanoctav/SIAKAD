@@ -79,6 +79,21 @@ const chosenClasses = computed(() => {
     return periodClasses.value.filter(cc => selectedClassIds.value.includes(cc.id));
 });
 
+// Kelompokkan daftar mata kuliah tersedia per semester (1,3,5,7 untuk Ganjil | 2,4,6,8 untuk Genap)
+const availableBySemester = computed(() => {
+    const groups = new Map();
+    for (const cc of availableClasses.value) {
+        const sem = Number(cc.course?.semester || 0);
+        if (!groups.has(sem)) {
+            groups.set(sem, []);
+        }
+        groups.get(sem).push(cc);
+    }
+    return Array.from(groups.entries())
+        .sort((a, b) => a[0] - b[0])
+        .map(([semester, items]) => ({ semester, items }));
+});
+
 const selectedCredits = computed(() => {
     return props.classes
         .filter(cc => selectedClassIds.value.includes(cc.id))
@@ -246,8 +261,8 @@ const perwalianError = computed(() => page.props.errors?.perwalian || '');
             </div>
 
             <div class="p-5 space-y-5">
-                <!-- Daftar 1: Mata Kuliah Tersedia (yang belum diambil) -->
-                <div class="space-y-3">
+                <!-- Daftar 1: Mata Kuliah Tersedia (dikelompokkan per semester ke bawah) -->
+                <div class="space-y-4">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                         <h4 class="text-xs font-black text-slate-800 uppercase tracking-wider">
                             1. Daftar Mata Kuliah Tersedia — Semester {{ activeSemesterType }} ({{ availableClasses.length }})
@@ -260,27 +275,38 @@ const perwalianError = computed(() => page.props.errors?.perwalian || '');
                         />
                     </div>
 
-                    <div class="overflow-x-auto border border-slate-200 rounded-2xl">
+                    <div
+                        v-for="group in availableBySemester"
+                        :key="`sem-group-${group.semester}`"
+                        class="overflow-x-auto border border-slate-200 rounded-2xl"
+                    >
+                        <div class="px-4 py-2.5 bg-slate-100 border-b border-slate-200 flex items-center justify-between">
+                            <span class="text-xs font-black text-slate-900 uppercase tracking-wider">
+                                📚 Semester {{ group.semester }}
+                            </span>
+                            <span class="text-[11px] font-bold text-slate-500">
+                                {{ group.items.length }} Mata Kuliah
+                            </span>
+                        </div>
                         <table class="w-full text-left text-xs border-collapse">
                             <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase text-[10px]">
                                 <tr>
-                                    <th class="py-3 px-3.5 text-center w-14">Ambil</th>
-                                    <th class="py-3 px-4">Mata Kuliah</th>
-                                    <th class="py-3 px-3 text-center">Sem.</th>
-                                    <th class="py-3 px-4">Dosen Pengampu</th>
-                                    <th class="py-3 px-3 text-center">Jadwal &amp; Ruang</th>
-                                    <th class="py-3 px-3 text-center">SKS</th>
+                                    <th class="py-2.5 px-3.5 text-center w-14">Ambil</th>
+                                    <th class="py-2.5 px-4">Mata Kuliah</th>
+                                    <th class="py-2.5 px-4">Dosen Pengampu</th>
+                                    <th class="py-2.5 px-3 text-center">Jadwal &amp; Ruang</th>
+                                    <th class="py-2.5 px-3 text-center">SKS</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100">
                                 <tr
-                                    v-for="cc in availableClasses"
+                                    v-for="cc in group.items"
                                     :key="cc.id"
                                     @click="toggleClassSelection(cc)"
                                     class="transition"
                                     :class="canSelectClass(cc) ? 'hover:bg-red-50/40 cursor-pointer' : 'opacity-50 cursor-not-allowed'"
                                 >
-                                    <td class="py-3 px-3.5 text-center" @click.stop>
+                                    <td class="py-2.5 px-3.5 text-center" @click.stop>
                                         <input
                                             type="checkbox"
                                             :checked="false"
@@ -289,29 +315,25 @@ const perwalianError = computed(() => page.props.errors?.perwalian || '');
                                             class="rounded border-slate-300 text-[#8B1419] focus:ring-[#8B1419] cursor-pointer"
                                         />
                                     </td>
-                                    <td class="py-3 px-4">
+                                    <td class="py-2.5 px-4">
                                         <div class="font-black text-slate-900">{{ cc.course?.code }} - {{ cc.course?.name }}</div>
                                         <div class="text-[10px] text-slate-500">{{ cc.course?.department }} &bull; Kelas {{ cc.class_code }}</div>
                                     </td>
-                                    <td class="py-3 px-3 text-center font-bold text-slate-700">
-                                        Sem. {{ cc.course?.semester }}
-                                    </td>
-                                    <td class="py-3 px-4 font-medium text-slate-800">{{ cc.lecturer?.name || '-' }}</td>
-                                    <td class="py-3 px-3 text-center">
+                                    <td class="py-2.5 px-4 font-medium text-slate-800">{{ cc.lecturer?.name || '-' }}</td>
+                                    <td class="py-2.5 px-3 text-center">
                                         <span class="font-mono font-bold text-red-700">{{ cc.schedule_day }}</span>, {{ cc.schedule_time }}
                                         <div class="text-[10px] text-slate-500">{{ cc.room }}</div>
                                     </td>
-                                    <td class="py-3 px-3 text-center font-mono font-black text-slate-900">
+                                    <td class="py-2.5 px-3 text-center font-mono font-black text-slate-900">
                                         {{ cc.course?.credits || 0 }} SKS
-                                    </td>
-                                </tr>
-                                <tr v-if="availableClasses.length === 0">
-                                    <td colspan="6" class="py-6 text-center text-slate-400 font-bold">
-                                        Seluruh mata kuliah yang tersedia pada filter ini sudah diambil atau belum ada kelas dibuka.
                                     </td>
                                 </tr>
                             </tbody>
                         </table>
+                    </div>
+
+                    <div v-if="availableBySemester.length === 0" class="border border-slate-200 rounded-2xl py-6 text-center text-xs text-slate-400 font-bold">
+                        Seluruh mata kuliah yang tersedia pada filter ini sudah diambil atau belum ada kelas dibuka.
                     </div>
                 </div>
 
