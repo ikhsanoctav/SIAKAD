@@ -21,6 +21,7 @@ use App\Models\StudyPlan;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -615,5 +616,26 @@ class SiakadPortalController extends Controller
         }
 
         return back()->with('success', 'Data Biodata berhasil diperbarui dan disimpan.');
+    }
+
+    /**
+     * Upload or replace profile photo for the authenticated user.
+     */
+    public function updatePhoto(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+        ]);
+
+        $user = $request->user();
+
+        if ($user->photo_path && Storage::disk('public')->exists($user->photo_path)) {
+            Storage::disk('public')->delete($user->photo_path);
+        }
+
+        $path = $request->file('photo')->store('profile-photos', 'public');
+        $user->update(['photo_path' => $path]);
+
+        return back()->with('success', 'Foto profil berhasil diperbarui.');
     }
 }

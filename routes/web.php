@@ -67,6 +67,7 @@ Route::middleware(['auth', 'role:asisten_dosen,superadmin'])->get('/asdos/nilai-
 Route::middleware('auth')->group(function () {
     Route::post('/role/switch', [RoleSwitchController::class, 'switch'])->name('siakad.role.switch');
     Route::post('/biodata', [SiakadPortalController::class, 'updateBiodata'])->name('siakad.biodata.update');
+    Route::post('/profile/photo', [SiakadPortalController::class, 'updatePhoto'])->name('siakad.profile.photo');
     Route::post('/superadmin/stop-impersonate', [SuperadminController::class, 'stopImpersonate'])->name('siakad.superadmin.stop-impersonate');
 
     // Superadmin (UPT IT) - Full User CRUD, Override & Impersonation

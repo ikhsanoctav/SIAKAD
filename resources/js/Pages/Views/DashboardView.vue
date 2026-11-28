@@ -1,5 +1,6 @@
 <script setup>
 import { ref } from 'vue';
+import { router } from '@inertiajs/vue3';
 
 defineProps({
     studentProfile: {
@@ -15,6 +16,31 @@ defineProps({
 defineEmits(['navigate']);
 
 const showSystemAlert = ref(true);
+const photoInput = ref(null);
+const isUploadingPhoto = ref(false);
+
+const uploadPhoto = (event) => {
+    const file = event.target.files?.[0];
+    if (!file) {
+        return;
+    }
+
+    isUploadingPhoto.value = true;
+    router.post(
+        route('siakad.profile.photo'),
+        { photo: file },
+        {
+            forceFormData: true,
+            preserveScroll: true,
+            onFinish: () => {
+                isUploadingPhoto.value = false;
+                if (photoInput.value) {
+                    photoInput.value.value = '';
+                }
+            },
+        }
+    );
+};
 </script>
 
 <template>
@@ -22,13 +48,28 @@ const showSystemAlert = ref(true);
                     <!-- 1. Student Profile Hero Card (Solid Surface Minimalist + Military Red Accent) -->
                     <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 flex flex-col md:flex-row items-center gap-6">
                         <!-- Student Photo in red-accent border -->
-                        <div class="relative shrink-0">
+                        <div class="relative shrink-0 group">
                             <img
                                 :src="studentProfile.avatar || studentProfile.photo || '/images/default-avatar.svg'"
                                 alt="Foto Profil Mahasiswa"
                                 class="h-28 w-22 sm:h-32 sm:w-26 object-cover rounded-xl shadow-md border-2 border-white ring-2 ring-red-100"
                             />
-                            <span class="absolute -bottom-1 -right-1 h-4 w-4 bg-emerald-500 border-2 border-white rounded-full shadow-xs" title="Mahasiswa Aktif"></span>
+                            <input
+                                ref="photoInput"
+                                type="file"
+                                accept="image/jpeg,image/png,image/webp"
+                                class="hidden"
+                                @change="uploadPhoto"
+                            />
+                            <button
+                                type="button"
+                                :disabled="isUploadingPhoto"
+                                @click="photoInput?.click()"
+                                class="mt-2 w-full px-2 py-1 rounded-lg bg-slate-100 hover:bg-red-50 text-slate-700 hover:text-red-700 font-bold text-[10px] border border-slate-200 transition cursor-pointer disabled:opacity-60"
+                            >
+                                {{ isUploadingPhoto ? 'Mengunggah...' : '📷 Ganti Foto' }}
+                            </button>
+                            <span class="absolute top-0 right-0 -mt-1 -mr-1 h-4 w-4 bg-emerald-500 border-2 border-white rounded-full shadow-xs" title="Mahasiswa Aktif"></span>
                         </div>
 
                         <!-- Student Information -->

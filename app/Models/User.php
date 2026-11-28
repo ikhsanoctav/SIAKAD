@@ -19,7 +19,7 @@ use Illuminate\Notifications\Notifiable;
     'address', 'longitude', 'latitude', 'province', 'regency', 'district', 'village',
     'father_name', 'mother_name', 'father_job', 'mother_job',
     'parent_address', 'parent_income_father', 'parent_income_mother', 'parent_phone',
-    'school_name', 'school_phone', 'school_address',
+    'school_name', 'school_phone', 'school_address', 'photo_path',
 ])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable

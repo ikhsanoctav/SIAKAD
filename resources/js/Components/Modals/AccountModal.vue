@@ -1,14 +1,15 @@
 <script setup>
-import { Link } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
+import { Link, router, usePage } from '@inertiajs/vue3';
 
-defineProps({
+const props = defineProps({
     show: {
         type: Boolean,
         default: false,
     },
     studentProfile: {
         type: Object,
-        required: true,
+        default: () => ({}),
     },
     authUser: {
         type: Object,
@@ -17,6 +18,51 @@ defineProps({
 });
 
 defineEmits(['close']);
+
+const page = usePage();
+const fileInput = ref(null);
+const isUploading = ref(false);
+const uploadError = ref('');
+
+const displayUser = computed(() => props.authUser || page.props.auth?.user || {});
+const displayProfile = computed(() => ({
+    npm: props.studentProfile?.npm || page.props.auth?.profile?.npm || displayUser.value?.username || '-',
+    name: props.studentProfile?.name || page.props.auth?.profile?.name || displayUser.value?.name || 'Pengguna SIAKAD',
+    photo: props.studentProfile?.photo || page.props.auth?.profile?.photo || '/images/default-avatar.svg',
+}));
+
+const triggerFileSelect = () => {
+    uploadError.value = '';
+    fileInput.value?.click();
+};
+
+const handlePhotoChange = (event) => {
+    const file = event.target.files?.[0];
+    if (!file) {
+        return;
+    }
+
+    isUploading.value = true;
+    uploadError.value = '';
+
+    router.post(
+        route('siakad.profile.photo'),
+        { photo: file },
+        {
+            forceFormData: true,
+            preserveScroll: true,
+            onError: (errors) => {
+                uploadError.value = errors.photo || 'Gagal mengunggah foto profil.';
+            },
+            onFinish: () => {
+                isUploading.value = false;
+                if (fileInput.value) {
+                    fileInput.value.value = '';
+                }
+            },
+        }
+    );
+};
 </script>
 
 <template>
@@ -41,26 +87,41 @@ defineEmits(['close']);
             </div>
 
             <div class="flex items-center gap-3.5 p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
-                <div class="h-12 w-12 rounded-xl bg-[#8B1419] text-white flex items-center justify-center font-black text-lg">
-                    {{ studentProfile.name ? studentProfile.name.charAt(0) : 'U' }}
+                <img
+                    :src="displayProfile.photo"
+                    alt="Foto Profil"
+                    class="h-14 w-14 rounded-xl object-cover border border-slate-200 bg-white shrink-0"
+                />
+                <div class="overflow-hidden flex-1">
+                    <div class="font-black text-sm text-slate-900 truncate">{{ displayProfile.name }}</div>
+                    <div class="font-mono text-xs text-slate-500">ID / NPM: {{ displayProfile.npm }}</div>
+                    <div class="text-[10px] text-emerald-700 font-bold uppercase">{{ displayUser?.role_label || displayUser?.role || 'Pengguna' }}</div>
                 </div>
-                <div class="overflow-hidden">
-                    <div class="font-black text-sm text-slate-900 truncate">{{ studentProfile.name }}</div>
-                    <div class="font-mono text-xs text-slate-500">NPM: {{ studentProfile.npm }}</div>
-                    <div class="text-[10px] text-emerald-700 font-bold uppercase">{{ authUser?.role || 'Mahasiswa' }} UKRI</div>
+                <div class="shrink-0">
+                    <input
+                        ref="fileInput"
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        class="hidden"
+                        @change="handlePhotoChange"
+                    />
+                    <button
+                        type="button"
+                        :disabled="isUploading"
+                        @click="triggerFileSelect"
+                        class="px-3 py-1.5 rounded-xl bg-white hover:bg-red-50 text-slate-700 hover:text-red-700 font-bold text-[11px] border border-slate-200 shadow-2xs transition cursor-pointer disabled:opacity-60"
+                    >
+                        {{ isUploading ? 'Mengunggah...' : '📷 Ganti Foto' }}
+                    </button>
                 </div>
             </div>
 
-            <div class="space-y-3 text-xs">
-                <div>
-                    <label class="text-[11px] font-bold text-slate-600 block mb-1">Ganti Password Akun:</label>
-                    <input
-                        type="password"
-                        placeholder="Password Baru..."
-                        class="w-full p-2.5 rounded-xl border border-slate-200 text-xs focus:ring-red-600 focus:border-red-600"
-                    />
-                </div>
-            </div>
+            <p v-if="uploadError" class="text-[11px] text-red-600 font-semibold -mt-2">
+                {{ uploadError }}
+            </p>
+            <p class="text-[11px] text-slate-400 -mt-2">
+                Format yang didukung: JPG, PNG, WEBP (maksimal 2 MB).
+            </p>
 
             <div class="flex items-center justify-between pt-2 border-t border-slate-100">
                 <Link
@@ -77,7 +138,7 @@ defineEmits(['close']);
                     @click="$emit('close')"
                     class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs transition cursor-pointer"
                 >
-                    Simpan &amp; Tutup
+                    Tutup
                 </button>
             </div>
         </div>

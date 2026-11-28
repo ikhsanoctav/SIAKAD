@@ -5,8 +5,10 @@ namespace Tests\Feature;
 use App\Models\User;
 use Database\Seeders\SiakadDatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -321,6 +323,34 @@ class MultiRoleAuthTest extends TestCase
                 ->where('auth.profile.name', 'Siti Nurhaliza, S.Kom.')
                 ->where('auth.profile.school_name', 'SMAN 5 Bandung')
                 ->where('auth.profile.major', 'SISTEM INFORMASI')
+            );
+    }
+
+    /**
+     * Test bahwa pengguna yang login dapat mengganti foto profilnya.
+     */
+    public function test_authenticated_user_can_upload_profile_photo(): void
+    {
+        Storage::fake('public');
+        $this->seed(SiakadDatabaseSeeder::class);
+
+        $student = User::where('username', '2210631170001')->firstOrFail();
+
+        $this->actingAs($student)
+            ->post(route('siakad.profile.photo'), [
+                'photo' => UploadedFile::fake()->image('avatar.jpg', 200, 200),
+            ])
+            ->assertRedirect();
+
+        $student->refresh();
+        $this->assertNotNull($student->photo_path);
+        Storage::disk('public')->assertExists($student->photo_path);
+
+        $this->actingAs($student)
+            ->get(route('siakad.dashboard'))
+            ->assertStatus(200)
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('auth.profile.photo', '/storage/'.$student->photo_path)
             );
     }
 }
