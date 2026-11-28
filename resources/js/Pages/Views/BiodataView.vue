@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { router, usePage } from '@inertiajs/vue3';
 
 const props = defineProps({
@@ -14,6 +14,7 @@ defineEmits(['navigate']);
 const page = usePage();
 const authUser = page.props.auth?.user || {};
 const authProfile = page.props.auth?.profile || {};
+const canEditBiodata = computed(() => ['tu', 'admin_siakad', 'admin', 'akademik', 'superadmin'].includes(authUser?.role));
 
 const biodataForm = ref({
     npm: props.studentProfile?.npm || authProfile?.npm || authUser?.username || '-',
@@ -100,7 +101,7 @@ const getLocationCoordinates = () => {
                                 <span>&rsaquo;</span>
                                 <span class="text-slate-600 font-bold">Data Mahasiswa</span>
                                 <span>&rsaquo;</span>
-                                <span class="text-[#8B1419] font-bold">Edit Record</span>
+                                <span class="text-[#8B1419] font-bold">{{ canEditBiodata ? 'Edit Record' : 'Detail Biodata' }}</span>
                             </div>
                         </div>
 
@@ -113,6 +114,7 @@ const getLocationCoordinates = () => {
                                 <span>🖨️ Cetak PDF</span>
                             </button>
                             <button
+                                v-if="canEditBiodata"
                                 type="button"
                                 @click="saveBiodata"
                                 :disabled="isSavingBiodata"
@@ -125,6 +127,15 @@ const getLocationCoordinates = () => {
                                 <span>{{ isSavingBiodata ? 'Menyimpan...' : '💾 Simpan Perubahan' }}</span>
                             </button>
                         </div>
+                    </div>
+
+                    <!-- Informasi Hak Akses Read-Only untuk Non-TU/Admin -->
+                    <div
+                        v-if="!canEditBiodata"
+                        class="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 flex items-center gap-2.5 shadow-2xs text-xs font-bold"
+                    >
+                        <span class="text-base">🔒</span>
+                        <span>Data biodata bersifat baca-saja (read-only). Perubahan biodata hanya dapat dilakukan oleh Tata Usaha (TU), Admin, atau Super Admin.</span>
                     </div>
 
                     <!-- Notifikasi Sukses Simpan Biodata -->
@@ -141,6 +152,7 @@ const getLocationCoordinates = () => {
 
                     <!-- Kartu Formulir Biodata Terpadu -->
                     <div class="bg-white rounded-3xl border border-slate-200/90 shadow-2xs overflow-hidden">
+                        <fieldset :disabled="!canEditBiodata" class="contents">
                         <!-- ========================================================== -->
                         <!-- BAGIAN 1: BIODATA PRIBADI (LMS-UKRI Section Bar)           -->
                         <!-- ========================================================== -->
@@ -546,6 +558,8 @@ const getLocationCoordinates = () => {
                             </div>
                         </div>
 
+                        </fieldset>
+
                         <!-- Bar Tombol Aksi Simpan di Paling Bawah -->
                         <div class="p-4 sm:p-5 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                             <span class="text-[11px] text-slate-500 font-medium">
@@ -561,6 +575,7 @@ const getLocationCoordinates = () => {
                                     Kembali ke Dashboard
                                 </button>
                                 <button
+                                    v-if="canEditBiodata"
                                     type="button"
                                     @click="saveBiodata"
                                     :disabled="isSavingBiodata"

@@ -546,6 +546,11 @@ class SiakadPortalController extends Controller
     public function updateBiodata(Request $request): RedirectResponse
     {
         $user = $request->user();
+        $activeRole = $request->session()->get('active_role') ?: $user->role;
+
+        if (! in_array($activeRole, [User::ROLE_TU, User::ROLE_ADMIN_SIAKAD, User::ROLE_AKADEMIK, User::ROLE_SUPERADMIN, 'admin'], true)) {
+            abort(403, 'Perubahan biodata hanya dapat dilakukan oleh Tata Usaha (TU), Admin, atau Super Admin.');
+        }
 
         $data = $request->validate([
             'nama' => ['nullable', 'string', 'max:255'],
@@ -577,7 +582,7 @@ class SiakadPortalController extends Controller
         ]);
 
         $user->update([
-            'name' => $data['nama'] ?: $user->name,
+            'name' => ($data['nama'] ?? null) ?: $user->name,
             'phone' => $data['phone'] ?? $user->phone,
             'gender' => $data['jenisKelamin'] ?? null,
             'religion' => $data['agama'] ?? null,

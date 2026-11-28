@@ -353,4 +353,24 @@ class MultiRoleAuthTest extends TestCase
                 ->where('auth.profile.photo', '/storage/'.$student->photo_path)
             );
     }
+
+    /**
+     * Test bahwa hanya TU, Admin, dan Superadmin yang dapat mengedit biodata.
+     */
+    public function test_only_tu_admin_and_superadmin_can_update_biodata(): void
+    {
+        $this->seed(SiakadDatabaseSeeder::class);
+
+        $mahasiswa = User::where('username', '2210631170001')->firstOrFail();
+        $this->actingAs($mahasiswa)
+            ->post(route('siakad.biodata.update'), ['tempatLahir' => 'Jakarta'])
+            ->assertStatus(403);
+
+        foreach (['tu', 'admin_siakad', 'akademik', 'superadmin'] as $allowedRole) {
+            $staff = User::where('role', $allowedRole)->firstOrFail();
+            $this->actingAs($staff)
+                ->post(route('siakad.biodata.update'), ['tempatLahir' => 'Bandung'])
+                ->assertRedirect();
+        }
+    }
 }
