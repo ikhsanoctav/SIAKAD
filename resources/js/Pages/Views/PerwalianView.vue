@@ -64,14 +64,19 @@ const periodClasses = computed(() => {
     });
 });
 
-const filteredPeriodClasses = computed(() => {
+const availableClasses = computed(() => {
     const q = searchQuery.value.trim().toLowerCase();
-    if (!q) return periodClasses.value;
-    return periodClasses.value.filter(cc =>
-        (cc.course?.code || '').toLowerCase().includes(q)
-        || (cc.course?.name || '').toLowerCase().includes(q)
-        || (cc.lecturer?.name || '').toLowerCase().includes(q)
-    );
+    return periodClasses.value.filter((cc) => {
+        if (selectedClassIds.value.includes(cc.id)) return false;
+        if (!q) return true;
+        return (cc.course?.code || '').toLowerCase().includes(q)
+            || (cc.course?.name || '').toLowerCase().includes(q)
+            || (cc.lecturer?.name || '').toLowerCase().includes(q);
+    });
+});
+
+const chosenClasses = computed(() => {
+    return periodClasses.value.filter(cc => selectedClassIds.value.includes(cc.id));
 });
 
 const selectedCredits = computed(() => {
@@ -240,74 +245,135 @@ const perwalianError = computed(() => page.props.errors?.perwalian || '');
                 ⚠️ {{ perwalianError }}
             </div>
 
-            <div class="p-5 space-y-4">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <input
-                        v-model="searchQuery"
-                        type="text"
-                        placeholder="Cari kode, nama mata kuliah, atau dosen..."
-                        class="w-full sm:w-80 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs"
-                    />
-                    <span class="text-xs font-bold text-slate-500">
-                        Tersedia {{ filteredPeriodClasses.length }} mata kuliah Semester {{ activeSemesterType }}
-                    </span>
+            <div class="p-5 space-y-5">
+                <!-- Daftar 1: Mata Kuliah Tersedia (yang belum diambil) -->
+                <div class="space-y-3">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <h4 class="text-xs font-black text-slate-800 uppercase tracking-wider">
+                            1. Daftar Mata Kuliah Tersedia — Semester {{ activeSemesterType }} ({{ availableClasses.length }})
+                        </h4>
+                        <input
+                            v-model="searchQuery"
+                            type="text"
+                            placeholder="Cari kode, nama mata kuliah, atau dosen..."
+                            class="w-full sm:w-80 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs"
+                        />
+                    </div>
+
+                    <div class="overflow-x-auto border border-slate-200 rounded-2xl">
+                        <table class="w-full text-left text-xs border-collapse">
+                            <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase text-[10px]">
+                                <tr>
+                                    <th class="py-3 px-3.5 text-center w-14">Ambil</th>
+                                    <th class="py-3 px-4">Mata Kuliah</th>
+                                    <th class="py-3 px-3 text-center">Sem.</th>
+                                    <th class="py-3 px-4">Dosen Pengampu</th>
+                                    <th class="py-3 px-3 text-center">Jadwal &amp; Ruang</th>
+                                    <th class="py-3 px-3 text-center">SKS</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                <tr
+                                    v-for="cc in availableClasses"
+                                    :key="cc.id"
+                                    @click="toggleClassSelection(cc)"
+                                    class="transition"
+                                    :class="canSelectClass(cc) ? 'hover:bg-red-50/40 cursor-pointer' : 'opacity-50 cursor-not-allowed'"
+                                >
+                                    <td class="py-3 px-3.5 text-center" @click.stop>
+                                        <input
+                                            type="checkbox"
+                                            :checked="false"
+                                            :disabled="!canSelectClass(cc)"
+                                            @change="toggleClassSelection(cc)"
+                                            class="rounded border-slate-300 text-[#8B1419] focus:ring-[#8B1419] cursor-pointer"
+                                        />
+                                    </td>
+                                    <td class="py-3 px-4">
+                                        <div class="font-black text-slate-900">{{ cc.course?.code }} - {{ cc.course?.name }}</div>
+                                        <div class="text-[10px] text-slate-500">{{ cc.course?.department }} &bull; Kelas {{ cc.class_code }}</div>
+                                    </td>
+                                    <td class="py-3 px-3 text-center font-bold text-slate-700">
+                                        Sem. {{ cc.course?.semester }}
+                                    </td>
+                                    <td class="py-3 px-4 font-medium text-slate-800">{{ cc.lecturer?.name || '-' }}</td>
+                                    <td class="py-3 px-3 text-center">
+                                        <span class="font-mono font-bold text-red-700">{{ cc.schedule_day }}</span>, {{ cc.schedule_time }}
+                                        <div class="text-[10px] text-slate-500">{{ cc.room }}</div>
+                                    </td>
+                                    <td class="py-3 px-3 text-center font-mono font-black text-slate-900">
+                                        {{ cc.course?.credits || 0 }} SKS
+                                    </td>
+                                </tr>
+                                <tr v-if="availableClasses.length === 0">
+                                    <td colspan="6" class="py-6 text-center text-slate-400 font-bold">
+                                        Seluruh mata kuliah yang tersedia pada filter ini sudah diambil atau belum ada kelas dibuka.
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
 
-                <div class="overflow-x-auto border border-slate-200 rounded-2xl">
-                    <table class="w-full text-left text-xs border-collapse">
-                        <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase text-[10px]">
-                            <tr>
-                                <th class="py-3 px-3.5 text-center w-12">Pilih</th>
-                                <th class="py-3 px-4">Mata Kuliah</th>
-                                <th class="py-3 px-3 text-center">Sem.</th>
-                                <th class="py-3 px-4">Dosen Pengampu</th>
-                                <th class="py-3 px-3 text-center">Jadwal &amp; Ruang</th>
-                                <th class="py-3 px-3 text-center">SKS</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-100">
-                            <tr
-                                v-for="cc in filteredPeriodClasses"
-                                :key="cc.id"
-                                @click="toggleClassSelection(cc)"
-                                class="transition cursor-pointer"
-                                :class="[
-                                    selectedClassIds.includes(cc.id) ? 'bg-red-50/60' : 'hover:bg-slate-50',
-                                    !canSelectClass(cc) ? 'opacity-50 cursor-not-allowed' : ''
-                                ]"
-                            >
-                                <td class="py-3 px-3.5 text-center" @click.stop>
-                                    <input
-                                        type="checkbox"
-                                        :checked="selectedClassIds.includes(cc.id)"
-                                        :disabled="!canSelectClass(cc)"
-                                        @change="toggleClassSelection(cc)"
-                                        class="rounded border-slate-300 text-[#8B1419] focus:ring-[#8B1419]"
-                                    />
-                                </td>
-                                <td class="py-3 px-4">
-                                    <div class="font-black text-slate-900">{{ cc.course?.code }} - {{ cc.course?.name }}</div>
-                                    <div class="text-[10px] text-slate-500">{{ cc.course?.department }} &bull; Kelas {{ cc.class_code }}</div>
-                                </td>
-                                <td class="py-3 px-3 text-center font-bold text-slate-700">
-                                    Sem. {{ cc.course?.semester }}
-                                </td>
-                                <td class="py-3 px-4 font-medium text-slate-800">{{ cc.lecturer?.name || '-' }}</td>
-                                <td class="py-3 px-3 text-center">
-                                    <span class="font-mono font-bold text-red-700">{{ cc.schedule_day }}</span>, {{ cc.schedule_time }}
-                                    <div class="text-[10px] text-slate-500">{{ cc.room }}</div>
-                                </td>
-                                <td class="py-3 px-3 text-center font-mono font-black text-slate-900">
-                                    {{ cc.course?.credits || 0 }} SKS
-                                </td>
-                            </tr>
-                            <tr v-if="filteredPeriodClasses.length === 0">
-                                <td colspan="6" class="py-8 text-center text-slate-400 font-bold">
-                                    Belum ada mata kuliah terdaftar untuk Semester {{ activeSemesterType }}.
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
+                <!-- Daftar 2: Mata Kuliah yang Diambil (Ceklis) -->
+                <div class="space-y-3 pt-2 border-t border-slate-100">
+                    <div class="flex items-center justify-between">
+                        <h4 class="text-xs font-black text-emerald-800 uppercase tracking-wider flex items-center gap-1.5">
+                            <span>✅</span>
+                            <span>2. Mata Kuliah yang Diambil ({{ chosenClasses.length }} Matkul &bull; {{ selectedCredits }} / {{ maxSks }} SKS)</span>
+                        </h4>
+                    </div>
+
+                    <div class="overflow-x-auto border border-emerald-200 rounded-2xl bg-emerald-50/20">
+                        <table class="w-full text-left text-xs border-collapse">
+                            <thead class="bg-emerald-50 border-b border-emerald-200 text-emerald-900 font-bold uppercase text-[10px]">
+                                <tr>
+                                    <th class="py-2.5 px-3.5 text-center w-14">Dipilih</th>
+                                    <th class="py-2.5 px-4">Mata Kuliah</th>
+                                    <th class="py-2.5 px-4">Dosen Pengampu</th>
+                                    <th class="py-2.5 px-3 text-center">Jadwal</th>
+                                    <th class="py-2.5 px-3 text-center">SKS</th>
+                                    <th class="py-2.5 px-3 text-right">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-emerald-100">
+                                <tr v-for="cc in chosenClasses" :key="`chosen-${cc.id}`" class="bg-white/80">
+                                    <td class="py-2.5 px-3.5 text-center">
+                                        <input
+                                            type="checkbox"
+                                            checked
+                                            @change="toggleClassSelection(cc)"
+                                            class="rounded border-emerald-400 text-emerald-600 focus:ring-emerald-600 cursor-pointer"
+                                        />
+                                    </td>
+                                    <td class="py-2.5 px-4 font-black text-slate-900">
+                                        {{ cc.course?.code }} - {{ cc.course?.name }}
+                                    </td>
+                                    <td class="py-2.5 px-4 text-slate-700">{{ cc.lecturer?.name || '-' }}</td>
+                                    <td class="py-2.5 px-3 text-center font-mono text-slate-600">
+                                        {{ cc.schedule_day }}, {{ cc.schedule_time }}
+                                    </td>
+                                    <td class="py-2.5 px-3 text-center font-mono font-black text-emerald-800">
+                                        {{ cc.course?.credits || 0 }} SKS
+                                    </td>
+                                    <td class="py-2.5 px-3 text-right">
+                                        <button
+                                            type="button"
+                                            @click="toggleClassSelection(cc)"
+                                            class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[10px] border border-rose-200 cursor-pointer"
+                                        >
+                                            ✕ Batal
+                                        </button>
+                                    </td>
+                                </tr>
+                                <tr v-if="chosenClasses.length === 0">
+                                    <td colspan="6" class="py-6 text-center text-slate-400 font-bold">
+                                        Belum ada mata kuliah yang dipilih. Centang mata kuliah pada daftar di atas.
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
 
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
