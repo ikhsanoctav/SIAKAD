@@ -54,7 +54,7 @@ const studentProfile = computed(() => ({
     group: page.props.auth?.profile?.group || 'UKRI',
     dosen_wali: page.props.auth?.profile?.dosen_wali || '-',
     academic_year: props.stats?.academic_year || '2025/2026',
-    photo: page.props.auth?.profile?.photo || '/storage/student-profile.jpg',
+    photo: page.props.auth?.profile?.photo || '/images/default-avatar.svg',
 }));
 
 const handleNavigate = (menuKey) => {

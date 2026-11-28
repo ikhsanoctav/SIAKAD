@@ -234,7 +234,7 @@ const filteredJadwalList = computed(() => {
                         <!-- Foto Profil Mahasiswa (Jas Almamater Merah UKRI) -->
                         <div class="relative mb-3">
                             <img
-                                :src="studentProfile.avatar"
+                                :src="studentProfile.avatar || studentProfile.photo || '/images/default-avatar.svg'"
                                 alt="Foto Profil Mahasiswa"
                                 class="h-28 w-20 sm:h-32 sm:w-24 object-cover rounded-xl shadow-md border-2 border-white ring-2 ring-slate-200"
                             />

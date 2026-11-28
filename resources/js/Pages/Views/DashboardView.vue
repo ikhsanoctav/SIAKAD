@@ -24,7 +24,7 @@ const showSystemAlert = ref(true);
                         <!-- Student Photo in red-accent border -->
                         <div class="relative shrink-0">
                             <img
-                                :src="studentProfile.avatar"
+                                :src="studentProfile.avatar || studentProfile.photo || '/images/default-avatar.svg'"
                                 alt="Foto Profil Mahasiswa"
                                 class="h-28 w-22 sm:h-32 sm:w-26 object-cover rounded-xl shadow-md border-2 border-white ring-2 ring-red-100"
                             />

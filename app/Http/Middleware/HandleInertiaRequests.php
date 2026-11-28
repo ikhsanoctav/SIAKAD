@@ -96,7 +96,7 @@ class HandleInertiaRequests extends Middleware
                     'school_name' => $user->school_name,
                     'school_phone' => $user->school_phone,
                     'school_address' => $user->school_address,
-                    'photo' => '/storage/student-profile.jpg',
+                    'photo' => '/images/default-avatar.svg',
                 ] : null,
             ],
             'academicPeriod' => fn () => AcademicPeriod::current(),
