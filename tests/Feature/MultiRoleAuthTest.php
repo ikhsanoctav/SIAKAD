@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\CourseClass;
 use App\Models\User;
+use Carbon\Carbon;
 use Database\Seeders\SiakadDatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -372,5 +374,59 @@ class MultiRoleAuthTest extends TestCase
                 ->post(route('siakad.biodata.update'), ['tempatLahir' => 'Bandung'])
                 ->assertRedirect();
         }
+    }
+
+    /**
+     * Test bahwa dosen hanya bisa buka QR sesuai jadwal atau kelas pengganti yang disetujui.
+     */
+    public function test_lecturer_qr_activation_requires_matching_schedule_or_approved_replacement(): void
+    {
+        $this->seed(SiakadDatabaseSeeder::class);
+
+        $dosen = User::where('role', User::ROLE_DOSEN)->firstOrFail();
+        $akademik = User::where('role', User::ROLE_AKADEMIK)->firstOrFail();
+        $courseClass = CourseClass::firstOrFail();
+        $courseClass->update([
+            'schedule_day' => 'Minggu',
+            'schedule_time' => '01:00 - 01:30',
+        ]);
+        $meeting = $courseClass->meetings()->firstOrFail();
+
+        // Di luar jadwal: gagal membuka sesi QR
+        $this->actingAs($dosen)
+            ->post(route('siakad.attendance.open-qr', $meeting))
+            ->assertSessionHasErrors('schedule');
+        $this->assertFalse((bool) $meeting->fresh()->is_qr_active);
+
+        // Ajukan kelas pengganti untuk hari & jam saat ini
+        $now = Carbon::now('Asia/Jakarta');
+        $this->actingAs($dosen)
+            ->post(route('siakad.attendance.replacement.request', $courseClass), [
+                'replacement_date' => $now->format('Y-m-d'),
+                'replacement_start_time' => $now->copy()->subMinutes(5)->format('H:i'),
+                'replacement_end_time' => $now->copy()->addMinutes(55)->format('H:i'),
+                'topic' => 'Pertemuan Pengganti',
+                'replacement_reason' => 'Bentrok kegiatan kampus',
+            ])
+            ->assertRedirect();
+
+        $replacementMeeting = $courseClass->meetings()->where('is_replacement', true)->latest('id')->firstOrFail();
+        $this->assertSame('pending', $replacementMeeting->replacement_status);
+
+        // Belum disetujui: masih gagal dibuka
+        $this->actingAs($dosen)
+            ->post(route('siakad.attendance.open-qr', $replacementMeeting))
+            ->assertSessionHasErrors('schedule');
+
+        // Disetujui oleh Admin Akademik (BAAK)
+        $this->actingAs($akademik)
+            ->post(route('siakad.akademik.replacement.decide', $replacementMeeting), ['decision' => 'approved'])
+            ->assertRedirect();
+
+        // Sekarang berhasil dibuka
+        $this->actingAs($dosen)
+            ->post(route('siakad.attendance.open-qr', $replacementMeeting))
+            ->assertSessionHasNoErrors();
+        $this->assertTrue((bool) $replacementMeeting->fresh()->is_qr_active);
     }
 }

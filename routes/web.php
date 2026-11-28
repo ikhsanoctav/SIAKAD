@@ -88,6 +88,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/periods/{period}/toggle', [AkademikController::class, 'togglePeriod'])->name('periods.toggle');
         Route::post('/attendance/{attendance}/correct', [AkademikController::class, 'correctAttendance'])->name('attendance.correct');
         Route::post('/classes/{courseClass}/grades/lock', [AkademikController::class, 'lockClassGrades'])->name('grades.lock');
+        Route::post('/replacement-classes/{meeting}/decide', [SiakadPortalController::class, 'decideReplacementClass'])->name('replacement.decide');
     });
 
     // Admin WR II (Dispensasi Tunggakan)
@@ -150,5 +151,6 @@ Route::middleware('auth')->group(function () {
     Route::post('/classes/meetings/{meeting}/open-qr', [SiakadPortalController::class, 'openQrSession'])->name('siakad.attendance.open-qr');
     Route::post('/classes/meetings/{meeting}/close-qr', [SiakadPortalController::class, 'closeQrSession'])->name('siakad.attendance.close-qr');
     Route::post('/classes/meetings/{meeting}/save-manual', [SiakadPortalController::class, 'saveManualAttendance'])->name('siakad.attendance.save-manual');
+    Route::post('/classes/{courseClass}/replacement-request', [SiakadPortalController::class, 'requestReplacementClass'])->name('siakad.attendance.replacement.request');
     Route::post('/attendance/submit-token', [SiakadPortalController::class, 'submitAttendanceToken'])->name('siakad.attendance.submit-token');
 });

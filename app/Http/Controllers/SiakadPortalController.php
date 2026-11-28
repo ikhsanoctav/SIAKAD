@@ -19,6 +19,8 @@ use App\Models\StudentBill;
 use App\Models\StudentGrade;
 use App\Models\StudyPlan;
 use App\Models\User;
+use App\Services\AuditLogService;
+use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -433,9 +435,20 @@ class SiakadPortalController extends Controller
 
     /**
      * Buka Sesi Presensi Barcode / QR Code (Dosen / Asdos)
+     * Hanya diizinkan sesuai jadwal hari & jam mata kuliah, atau pada kelas pengganti yang sudah disetujui.
      */
     public function openQrSession(Request $request, ClassMeeting $meeting): RedirectResponse
     {
+        $user = $request->user();
+        $activeRole = $user ? ($request->session()->get('active_role') ?: $user->role) : null;
+
+        if ($activeRole !== User::ROLE_SUPERADMIN) {
+            [$allowed, $reason] = $this->checkMeetingScheduleWindow($meeting);
+            if (! $allowed) {
+                return back()->withErrors(['schedule' => $reason]);
+            }
+        }
+
         if (empty($meeting->qr_code_token)) {
             $courseClass = $meeting->courseClass;
             $classCode = $courseClass ? $courseClass->siakad_class_id : 'SKD';
@@ -448,6 +461,151 @@ class SiakadPortalController extends Controller
         $meeting->save();
 
         return back()->with('success', 'Sesi Barcode / QR Code Pertemuan '.$meeting->meeting_number.' aktif dibuka!');
+    }
+
+    /**
+     * Ajukan Pertemuan / Kelas Pengganti di luar jadwal reguler (Dosen / Asdos).
+     */
+    public function requestReplacementClass(Request $request, CourseClass $courseClass): RedirectResponse
+    {
+        $data = $request->validate([
+            'replacement_date' => ['required', 'date'],
+            'replacement_start_time' => ['required', 'string', 'max:10'],
+            'replacement_end_time' => ['required', 'string', 'max:10'],
+            'topic' => ['required', 'string', 'max:255'],
+            'replacement_reason' => ['required', 'string', 'max:500'],
+        ]);
+
+        $nextNumber = (int) ($courseClass->meetings()->max('meeting_number') ?? 0) + 1;
+
+        $meeting = ClassMeeting::create([
+            'course_class_id' => $courseClass->id,
+            'meeting_number' => $nextNumber,
+            'meeting_date' => $data['replacement_date'],
+            'start_time' => $data['replacement_start_time'],
+            'end_time' => $data['replacement_end_time'],
+            'topic' => '[Kelas Pengganti] '.$data['topic'],
+            'method' => 'qr',
+            'is_qr_active' => false,
+            'is_replacement' => true,
+            'replacement_status' => 'pending',
+            'replacement_reason' => $data['replacement_reason'],
+            'replacement_date' => $data['replacement_date'],
+            'replacement_start_time' => $data['replacement_start_time'],
+            'replacement_end_time' => $data['replacement_end_time'],
+            'requested_by' => $request->user()?->id,
+        ]);
+
+        AuditLogService::record(
+            $request,
+            'dosen.replacement_requested',
+            'ClassMeeting',
+            $meeting->id,
+            "Pengajuan kelas pengganti {$courseClass->course?->name} tanggal {$data['replacement_date']}",
+            null,
+            ['replacement_date' => $data['replacement_date'], 'time' => "{$data['replacement_start_time']}-{$data['replacement_end_time']}"]
+        );
+
+        return back()->with('success', "Pengajuan Kelas Pengganti (Pertemuan {$nextNumber}) berhasil dikirim. Menunggu persetujuan BAAK/Admin.");
+    }
+
+    /**
+     * Setujui atau Tolak Pengajuan Kelas Pengganti (Admin Akademik / TU / Superadmin).
+     */
+    public function decideReplacementClass(Request $request, ClassMeeting $meeting): RedirectResponse
+    {
+        $data = $request->validate([
+            'decision' => ['required', 'string', 'in:approved,rejected'],
+        ]);
+
+        $old = ['replacement_status' => $meeting->replacement_status];
+        $meeting->update([
+            'replacement_status' => $data['decision'],
+            'approved_by' => $request->user()?->id,
+        ]);
+
+        AuditLogService::record(
+            $request,
+            'akademik.replacement_decided',
+            'ClassMeeting',
+            $meeting->id,
+            "Keputusan kelas pengganti Pertemuan {$meeting->meeting_number}: {$data['decision']}",
+            $old,
+            ['replacement_status' => $data['decision']]
+        );
+
+        $label = $data['decision'] === 'approved' ? 'disetujui' : 'ditolak';
+
+        return back()->with('success', "Pengajuan Kelas Pengganti Pertemuan {$meeting->meeting_number} telah {$label}.");
+    }
+
+    /**
+     * Validasi apakah waktu saat ini sesuai dengan jadwal kelas reguler atau kelas pengganti yang disetujui.
+     *
+     * @return array{0: bool, 1: string}
+     */
+    private function checkMeetingScheduleWindow(ClassMeeting $meeting): array
+    {
+        $now = Carbon::now('Asia/Jakarta');
+        $courseClass = $meeting->courseClass;
+
+        if ($meeting->is_replacement) {
+            if ($meeting->replacement_status !== 'approved') {
+                return [false, 'Pertemuan pengganti ini belum disetujui. Silakan tunggu persetujuan Admin Akademik (BAAK) terlebih dahulu.'];
+            }
+
+            $repDate = $meeting->replacement_date?->format('Y-m-d');
+            if ($repDate !== $now->format('Y-m-d')) {
+                return [false, "Kelas pengganti hanya dapat diaktifkan pada tanggal {$repDate}."];
+            }
+
+            if (! $this->isTimeInRange($now, (string) $meeting->replacement_start_time, (string) $meeting->replacement_end_time)) {
+                return [false, "Kelas pengganti hanya dapat diaktifkan pada jam {$meeting->replacement_start_time} - {$meeting->replacement_end_time} WIB."];
+            }
+
+            return [true, ''];
+        }
+
+        if (! $courseClass) {
+            return [false, 'Data kelas tidak ditemukan.'];
+        }
+
+        $dayNames = [
+            0 => 'Minggu',
+            1 => 'Senin',
+            2 => 'Selasa',
+            3 => 'Rabu',
+            4 => 'Kamis',
+            5 => 'Jumat',
+            6 => 'Sabtu',
+        ];
+        $todayName = $dayNames[$now->dayOfWeek] ?? '';
+
+        if (strcasecmp(trim((string) $courseClass->schedule_day), $todayName) !== 0) {
+            return [false, "Absen hanya dapat diaktifkan pada hari jadwal kuliah ({$courseClass->schedule_day}, {$courseClass->schedule_time}). Jika di luar jadwal, silakan Ajukan Kelas Pengganti."];
+        }
+
+        $parts = preg_split('/\s*-\s*/', trim((string) $courseClass->schedule_time));
+        if (count($parts) === 2 && ! $this->isTimeInRange($now, $parts[0], $parts[1])) {
+            return [false, "Absen hanya dapat diaktifkan sesuai jam kuliah ({$courseClass->schedule_time} WIB). Jika di luar jam tersebut, silakan Ajukan Kelas Pengganti."];
+        }
+
+        return [true, ''];
+    }
+
+    private function isTimeInRange(Carbon $now, string $start, string $end): bool
+    {
+        try {
+            $startAt = Carbon::createFromFormat('H:i', trim($start), 'Asia/Jakarta')
+                ->setDate($now->year, $now->month, $now->day)
+                ->subMinutes(15);
+            $endAt = Carbon::createFromFormat('H:i', trim($end), 'Asia/Jakarta')
+                ->setDate($now->year, $now->month, $now->day);
+
+            return $now->betweenIncluded($startAt, $endAt);
+        } catch (\Throwable) {
+            return true;
+        }
     }
 
     /**

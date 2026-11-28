@@ -78,10 +78,37 @@ const statsMeeting = computed(() => {
 });
 
 // Aksi Dosen: Buka Sesi QR Code
+const scheduleError = computed(() => page.props.errors?.schedule || '');
+const showReplacementModal = ref(false);
+const isSubmittingReplacement = ref(false);
+const replacementForm = ref({
+    replacement_date: new Date().toISOString().slice(0, 10),
+    replacement_start_time: '13:00',
+    replacement_end_time: '15:00',
+    topic: '',
+    replacement_reason: '',
+});
+
 const handleOpenQrSession = () => {
     if (!currentMeeting.value) return;
     router.post(route('siakad.attendance.open-qr', currentMeeting.value.id), {}, {
         preserveScroll: true,
+    });
+};
+
+const submitReplacementRequest = () => {
+    if (!selectedClass.value) return;
+    isSubmittingReplacement.value = true;
+    router.post(route('siakad.attendance.replacement.request', selectedClass.value.id), replacementForm.value, {
+        preserveScroll: true,
+        onSuccess: () => {
+            showReplacementModal.value = false;
+            replacementForm.value.topic = '';
+            replacementForm.value.replacement_reason = '';
+        },
+        onFinish: () => {
+            isSubmittingReplacement.value = false;
+        },
     });
 };
 
@@ -387,7 +414,22 @@ const handleCopyToken = (token) => {
                             </p>
                         </div>
 
-                        <!-- Action Buttons: Buka / Tutup Sesi -->
+                        <!-- Peringatan Jadwal / Status Kelas Pengganti -->
+                        <div
+                            v-if="scheduleError"
+                            class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold"
+                        >
+                            ⚠️ {{ scheduleError }}
+                        </div>
+                        <div
+                            v-if="currentMeeting?.is_replacement"
+                            class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold"
+                        >
+                            📅 Pertemuan Pengganti ({{ currentMeeting.replacement_date }} • {{ currentMeeting.replacement_start_time }} - {{ currentMeeting.replacement_end_time }}) —
+                            Status: <span class="font-black uppercase">{{ currentMeeting.replacement_status }}</span>
+                        </div>
+
+                        <!-- Action Buttons: Buka / Tutup Sesi + Ajukan Kelas Pengganti -->
                         <div class="flex flex-wrap items-center gap-3">
                             <button
                                 v-if="!currentMeeting?.is_qr_active"
@@ -405,6 +447,62 @@ const handleCopyToken = (token) => {
                             >
                                 <span>⏹️ Tutup Sesi Presensi QR Sekarang</span>
                             </button>
+                            <button
+                                type="button"
+                                @click="showReplacementModal = true"
+                                class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 font-black text-xs transition cursor-pointer"
+                            >
+                                <span>📅 Ajukan Kelas Pengganti</span>
+                            </button>
+                        </div>
+
+                        <!-- Modal Pengajuan Kelas Pengganti -->
+                        <div
+                            v-if="showReplacementModal"
+                            class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+                            @click.self="showReplacementModal = false"
+                        >
+                            <div class="bg-white rounded-2xl border border-slate-200 max-w-md w-full p-6 space-y-4 shadow-2xl">
+                                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                                    <h3 class="text-sm font-black text-slate-900">📅 Ajukan Pertemuan / Kelas Pengganti</h3>
+                                    <button type="button" @click="showReplacementModal = false" class="text-slate-400 hover:text-slate-700 font-bold cursor-pointer">✕</button>
+                                </div>
+                                <div class="space-y-3 text-xs">
+                                    <div>
+                                        <label class="block text-[11px] font-bold text-slate-600 mb-1">Tanggal Pengganti</label>
+                                        <input v-model="replacementForm.replacement_date" type="date" class="w-full rounded-xl border-slate-300 text-xs" />
+                                    </div>
+                                    <div class="grid grid-cols-2 gap-2">
+                                        <div>
+                                            <label class="block text-[11px] font-bold text-slate-600 mb-1">Jam Mulai</label>
+                                            <input v-model="replacementForm.replacement_start_time" type="time" class="w-full rounded-xl border-slate-300 text-xs" />
+                                        </div>
+                                        <div>
+                                            <label class="block text-[11px] font-bold text-slate-600 mb-1">Jam Selesai</label>
+                                            <input v-model="replacementForm.replacement_end_time" type="time" class="w-full rounded-xl border-slate-300 text-xs" />
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label class="block text-[11px] font-bold text-slate-600 mb-1">Topik / Materi Pertemuan</label>
+                                        <input v-model="replacementForm.topic" type="text" placeholder="Contoh: Pengganti Pertemuan Libur Nasional" class="w-full rounded-xl border-slate-300 text-xs" />
+                                    </div>
+                                    <div>
+                                        <label class="block text-[11px] font-bold text-slate-600 mb-1">Alasan Pengajuan</label>
+                                        <textarea v-model="replacementForm.replacement_reason" rows="2" placeholder="Alasan kelas pengganti..." class="w-full rounded-xl border-slate-300 text-xs"></textarea>
+                                    </div>
+                                </div>
+                                <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                                    <button type="button" @click="showReplacementModal = false" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold cursor-pointer">Batal</button>
+                                    <button
+                                        type="button"
+                                        :disabled="isSubmittingReplacement"
+                                        @click="submitReplacementRequest"
+                                        class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black cursor-pointer disabled:opacity-60"
+                                    >
+                                        {{ isSubmittingReplacement ? 'Mengirim...' : 'Kirim Pengajuan' }}
+                                    </button>
+                                </div>
+                            </div>
                         </div>
 
                         <!-- Progress Bar & Live Counter -->

@@ -22,13 +22,23 @@ class ClassMeeting extends Model
         'is_qr_active',
         'qr_expires_at',
         'method',
+        'is_replacement',
+        'replacement_status',
+        'replacement_reason',
+        'replacement_date',
+        'replacement_start_time',
+        'replacement_end_time',
+        'requested_by',
+        'approved_by',
     ];
 
     protected function casts(): array
     {
         return [
             'meeting_date' => 'date',
+            'replacement_date' => 'date:Y-m-d',
             'is_qr_active' => 'boolean',
+            'is_replacement' => 'boolean',
             'qr_expires_at' => 'datetime',
         ];
     }

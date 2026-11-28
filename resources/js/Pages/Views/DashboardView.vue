@@ -1,8 +1,8 @@
 <script setup>
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { router } from '@inertiajs/vue3';
 
-defineProps({
+const props = defineProps({
     studentProfile: {
         type: Object,
         required: true,
@@ -11,13 +11,85 @@ defineProps({
         type: Object,
         default: () => ({ academic_year: '2025/2026', semester: 'Genap' }),
     },
+    studyPlans: {
+        type: Array,
+        default: () => [],
+    },
+    classes: {
+        type: Array,
+        default: () => [],
+    },
 });
 
-defineEmits(['navigate']);
+const emit = defineEmits(['navigate']);
 
 const showSystemAlert = ref(true);
 const photoInput = ref(null);
 const isUploadingPhoto = ref(false);
+const scanningClass = ref(null);
+const isSubmittingScan = ref(false);
+
+const indonesianDays = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+const todayDayName = indonesianDays[new Date().getDay()];
+const todayIsoDate = new Date().toISOString().slice(0, 10);
+
+const enrolledClasses = computed(() => {
+    const plan = props.studyPlans.find(sp => sp.student?.npm === props.studentProfile?.npm);
+    const items = plan?.items || [];
+    if (items.length > 0) {
+        const classIds = new Set(items.map(i => i.course_class_id || i.course_class?.id).filter(Boolean));
+        const matched = props.classes.filter(c => classIds.has(c.id));
+        if (matched.length > 0) {
+            return matched;
+        }
+    }
+    return props.classes.slice(0, 4);
+});
+
+const getActiveQrMeeting = (courseClass) => {
+    const now = new Date();
+    return (courseClass.meetings || []).find(
+        m => m.is_qr_active && m.qr_code_token && (!m.qr_expires_at || new Date(m.qr_expires_at) > now)
+    ) || null;
+};
+
+const todaySchedules = computed(() => {
+    const matchingToday = enrolledClasses.value.filter((c) => {
+        const isRegularToday = (c.schedule_day || '').toLowerCase() === todayDayName.toLowerCase();
+        const hasActiveQr = Boolean(getActiveQrMeeting(c));
+        const hasReplacementToday = (c.meetings || []).some(
+            m => m.is_replacement && m.replacement_status === 'approved' && String(m.replacement_date || '').slice(0, 10) === todayIsoDate
+        );
+        return isRegularToday || hasActiveQr || hasReplacementToday;
+    });
+
+    const source = matchingToday.length > 0 ? matchingToday : enrolledClasses.value;
+
+    return source.map(c => ({
+        id: c.id,
+        code: c.course?.code || c.class_code || '-',
+        name: c.course?.name || '-',
+        lecturer: c.lecturer?.name || '-',
+        day: c.schedule_day || '-',
+        time: c.schedule_time || '-',
+        room: c.room || '-',
+        activeMeeting: getActiveQrMeeting(c),
+    }));
+});
+
+const submitQuickScan = (meeting) => {
+    if (!meeting?.qr_code_token) return;
+    isSubmittingScan.value = true;
+    router.post(route('siakad.attendance.submit-token'), { token: meeting.qr_code_token }, {
+        preserveScroll: true,
+        onSuccess: () => {
+            scanningClass.value = null;
+        },
+        onFinish: () => {
+            isSubmittingScan.value = false;
+        },
+    });
+};
 
 const uploadPhoto = (event) => {
     const file = event.target.files?.[0];
@@ -228,80 +300,102 @@ const uploadPhoto = (event) => {
                         <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
                             <h3 class="text-xs sm:text-sm font-black text-slate-900 tracking-wider uppercase flex items-center gap-2">
                                 <span class="h-2 w-2 rounded-full bg-red-600"></span>
-                                <span>JADWAL HARI INI</span>
+                                <span>JADWAL HARI INI ({{ todayDayName }})</span>
                             </h3>
-                            <span class="text-xs font-semibold text-slate-500">2 Mata Kuliah Aktif Hari Ini</span>
+                            <span class="text-xs font-semibold text-slate-500">{{ todaySchedules.length }} Mata Kuliah Terjadwal</span>
                         </div>
 
                         <div class="divide-y divide-slate-100">
-                            <!-- Baris Jadwal 1 -->
-                            <div class="p-4 sm:p-5 hover:bg-slate-50/70 transition">
+                            <div
+                                v-for="(item, idx) in todaySchedules"
+                                :key="item.id"
+                                class="p-4 sm:p-5 hover:bg-slate-50/70 transition"
+                            >
                                 <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
                                     <div class="sm:col-span-1 flex items-center justify-center sm:justify-start">
                                         <span class="h-8 w-8 rounded-lg bg-slate-100 text-slate-700 font-black text-xs flex items-center justify-center">
-                                            1
+                                            {{ idx + 1 }}
                                         </span>
                                     </div>
-                                    <div class="sm:col-span-4 text-center sm:text-left">
+                                    <div class="sm:col-span-3 text-center sm:text-left">
                                         <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Matakuliah</span>
                                         <span class="font-black text-xs sm:text-sm text-slate-900 block mt-0.5">
-                                            SI1501 - Pemrograman Modern (Python)
+                                            {{ item.code }} - {{ item.name }}
                                         </span>
                                     </div>
                                     <div class="sm:col-span-3 text-center sm:text-left">
                                         <span class="text-[10px] font-bold text-red-700 uppercase tracking-wider block">Dosen Pengampu</span>
                                         <span class="font-bold text-xs sm:text-sm text-slate-800 block mt-0.5">
-                                            Popon Dauni, S.T., M.Kom.
+                                            {{ item.lecturer }}
                                         </span>
                                     </div>
                                     <div class="sm:col-span-2 text-center sm:text-left">
-                                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Waktu Kuliah</span>
+                                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Waktu ({{ item.day }})</span>
                                         <span class="inline-block font-mono font-bold text-xs text-red-700 bg-red-50 border border-red-200 px-2.5 py-1 rounded-lg mt-0.5">
-                                            08:41 - 09:50
+                                            {{ item.time }}
                                         </span>
                                     </div>
-                                    <div class="sm:col-span-2 text-center sm:text-left">
-                                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Ruangan</span>
-                                        <span class="inline-block font-bold text-xs text-slate-800 bg-slate-100 border border-slate-200 px-2.5 py-1 rounded-lg mt-0.5">
-                                            Kelas 6.06 SI
+                                    <div class="sm:col-span-3 flex flex-col sm:items-end gap-1.5 text-center sm:text-right">
+                                        <span class="inline-block font-bold text-[11px] text-slate-700 bg-slate-100 border border-slate-200 px-2.5 py-0.5 rounded-lg">
+                                            {{ item.room }}
+                                        </span>
+                                        <button
+                                            v-if="item.activeMeeting"
+                                            type="button"
+                                            @click="scanningClass = item"
+                                            class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-[11px] shadow-xs transition cursor-pointer"
+                                        >
+                                            <span>📷 Scan QR Absen (P{{ item.activeMeeting.meeting_number }})</span>
+                                        </button>
+                                        <span
+                                            v-else
+                                            class="inline-flex items-center px-2.5 py-1 rounded-lg bg-slate-100 text-slate-500 font-bold text-[10px]"
+                                        >
+                                            ⏳ Absen Belum Dibuka Dosen
                                         </span>
                                     </div>
                                 </div>
                             </div>
+                            <div v-if="todaySchedules.length === 0" class="p-8 text-center text-xs text-slate-400 font-bold">
+                                Tidak ada jadwal perkuliahan terdaftar.
+                            </div>
+                        </div>
+                    </div>
 
-                            <!-- Baris Jadwal 2 -->
-                            <div class="p-4 sm:p-5 hover:bg-slate-50/70 transition">
-                                <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
-                                    <div class="sm:col-span-1 flex items-center justify-center sm:justify-start">
-                                        <span class="h-8 w-8 rounded-lg bg-slate-100 text-slate-700 font-black text-xs flex items-center justify-center">
-                                            2
-                                        </span>
-                                    </div>
-                                    <div class="sm:col-span-4 text-center sm:text-left">
-                                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Matakuliah</span>
-                                        <span class="font-black text-xs sm:text-sm text-slate-900 block mt-0.5">
-                                            SI1502 - Praktikum Pemrograman Modern (Python)
-                                        </span>
-                                    </div>
-                                    <div class="sm:col-span-3 text-center sm:text-left">
-                                        <span class="text-[10px] font-bold text-red-700 uppercase tracking-wider block">Dosen Pengampu</span>
-                                        <span class="font-bold text-xs sm:text-sm text-slate-800 block mt-0.5">
-                                            Popon Dauni, S.T., M.Kom.
-                                        </span>
-                                    </div>
-                                    <div class="sm:col-span-2 text-center sm:text-left">
-                                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Waktu Kuliah</span>
-                                        <span class="inline-block font-mono font-bold text-xs text-red-700 bg-red-50 border border-red-200 px-2.5 py-1 rounded-lg mt-0.5">
-                                            10:25 - 12:10
-                                        </span>
-                                    </div>
-                                    <div class="sm:col-span-2 text-center sm:text-left">
-                                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Ruangan</span>
-                                        <span class="inline-block font-bold text-xs text-slate-800 bg-slate-100 border border-slate-200 px-2.5 py-1 rounded-lg mt-0.5">
-                                            LAB KOMPUTER
-                                        </span>
-                                    </div>
+                    <!-- Modal Konfirmasi Scan QR Absen -->
+                    <div
+                        v-if="scanningClass"
+                        class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+                        @click.self="scanningClass = null"
+                    >
+                        <div class="bg-white rounded-2xl border border-slate-200 max-w-md w-full p-6 space-y-4 shadow-2xl">
+                            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                                <h3 class="text-sm font-black text-slate-900">📷 Presensi QR Kuliah Aktif</h3>
+                                <button type="button" @click="scanningClass = null" class="text-slate-400 hover:text-slate-700 font-bold cursor-pointer">✕</button>
+                            </div>
+                            <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs space-y-1">
+                                <div class="font-black text-emerald-900">{{ scanningClass.code }} - {{ scanningClass.name }}</div>
+                                <div class="text-emerald-800">Dosen: {{ scanningClass.lecturer }}</div>
+                                <div class="font-mono text-[11px] text-emerald-700">
+                                    Pertemuan {{ scanningClass.activeMeeting.meeting_number }} &bull; Token: {{ scanningClass.activeMeeting.qr_code_token }}
                                 </div>
+                            </div>
+                            <div class="flex items-center justify-between gap-2 pt-2">
+                                <button
+                                    type="button"
+                                    @click="emit('navigate', 'kehadiran')"
+                                    class="px-3 py-2 rounded-xl border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50 cursor-pointer"
+                                >
+                                    Buka Halaman Kehadiran
+                                </button>
+                                <button
+                                    type="button"
+                                    :disabled="isSubmittingScan"
+                                    @click="submitQuickScan(scanningClass.activeMeeting)"
+                                    class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black cursor-pointer disabled:opacity-60"
+                                >
+                                    {{ isSubmittingScan ? 'Memproses...' : '✓ Konfirmasi Hadir Sekarang' }}
+                                </button>
                             </div>
                         </div>
                     </div>

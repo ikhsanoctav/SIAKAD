@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\ClassMeeting;
 use App\Models\Student;
 use App\Models\User;
+use Carbon\Carbon;
 use Database\Seeders\SiakadDatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -44,6 +45,13 @@ class AttendanceBarcodeManualTest extends TestCase
         $dosen = User::where('role', User::ROLE_DOSEN)->firstOrFail();
         $meeting = ClassMeeting::firstOrFail();
 
+        $now = Carbon::now('Asia/Jakarta');
+        $dayNames = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+        $meeting->courseClass->update([
+            'schedule_day' => $dayNames[$now->dayOfWeek],
+            'schedule_time' => $now->copy()->subMinutes(5)->format('H:i').' - '.$now->copy()->addMinutes(55)->format('H:i'),
+        ]);
+
         // 1. Dosen membuka sesi QR
         $openResponse = $this->actingAs($dosen)->post(route('siakad.attendance.open-qr', $meeting->id));
         $openResponse->assertRedirect();
@@ -70,6 +78,13 @@ class AttendanceBarcodeManualTest extends TestCase
     {
         $dosen = User::where('role', User::ROLE_DOSEN)->firstOrFail();
         $meeting = ClassMeeting::firstOrFail();
+
+        $now = Carbon::now('Asia/Jakarta');
+        $dayNames = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+        $meeting->courseClass->update([
+            'schedule_day' => $dayNames[$now->dayOfWeek],
+            'schedule_time' => $now->copy()->subMinutes(5)->format('H:i').' - '.$now->copy()->addMinutes(55)->format('H:i'),
+        ]);
         $students = Student::take(3)->get();
 
         $payload = [

@@ -54,6 +54,22 @@ const handleApproveLeave = (id) => {
     alert('Pengajuan cuti akademik mahasiswa berhasil diverifikasi dan disetujui BAAK!');
 };
 
+const pendingReplacementMeetings = computed(() => {
+    const list = [];
+    for (const c of props.classes || []) {
+        for (const m of c.meetings || []) {
+            if (m.is_replacement && m.replacement_status === 'pending') {
+                list.push({ ...m, courseClass: c });
+            }
+        }
+    }
+    return list;
+});
+
+const decideReplacement = (meetingId, decision) => {
+    router.post(route('siakad.akademik.replacement.decide', meetingId), { decision }, { preserveScroll: true });
+};
+
 const handleNavigate = (menuKey) => {
     const routeMap = {
         dashboard: 'siakad.dashboard',
@@ -268,6 +284,55 @@ const handleNavigate = (menuKey) => {
                                 </tr>
                             </tbody>
                         </table>
+                    </div>
+                </div>
+
+                <!-- Pengajuan Kelas Pengganti Dosen -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+                    <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+                        <div>
+                            <h3 class="text-sm font-black text-slate-900">📅 Persetujuan Kelas Pengganti (Dosen)</h3>
+                            <p class="text-xs text-slate-500">Buka akses presensi untuk pertemuan pengganti di luar jadwal reguler.</p>
+                        </div>
+                        <span class="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold">
+                            {{ pendingReplacementMeetings.length }} Menunggu
+                        </span>
+                    </div>
+                    <div class="divide-y divide-slate-100 text-xs">
+                        <div
+                            v-for="rm in pendingReplacementMeetings"
+                            :key="rm.id"
+                            class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                        >
+                            <div>
+                                <div class="font-black text-slate-900">
+                                    {{ rm.courseClass?.course?.code }} - {{ rm.courseClass?.course?.name }} (Pertemuan {{ rm.meeting_number }})
+                                </div>
+                                <div class="text-slate-600 mt-0.5">
+                                    Jadwal Pengganti: <span class="font-mono font-bold">{{ rm.replacement_date }} {{ rm.replacement_start_time }} - {{ rm.replacement_end_time }}</span>
+                                    &bull; Alasan: {{ rm.replacement_reason }}
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2 shrink-0">
+                                <button
+                                    type="button"
+                                    @click="decideReplacement(rm.id, 'approved')"
+                                    class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer"
+                                >
+                                    ✓ Setujui
+                                </button>
+                                <button
+                                    type="button"
+                                    @click="decideReplacement(rm.id, 'rejected')"
+                                    class="px-3 py-1.5 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-800 font-bold cursor-pointer"
+                                >
+                                    ✕ Tolak
+                                </button>
+                            </div>
+                        </div>
+                        <div v-if="pendingReplacementMeetings.length === 0" class="p-6 text-center text-slate-400 font-bold">
+                            Tidak ada pengajuan kelas pengganti yang menunggu persetujuan.
+                        </div>
                     </div>
                 </div>
 
