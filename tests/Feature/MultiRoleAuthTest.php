@@ -1,0 +1,326 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Database\Seeders\SiakadDatabaseSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Route;
+use Inertia\Testing\AssertableInertia as Assert;
+use Tests\TestCase;
+
+class MultiRoleAuthTest extends TestCase
+{
+    use RefreshDatabase;
+
+    /**
+     * Test bahwa 8 role sistem dapat disimpan dan menghasilkan role_label yang tepat.
+     */
+    public function test_user_model_supports_all_eight_roles_and_role_labels(): void
+    {
+        $roleMap = [
+            User::ROLE_SUPERADMIN => 'Super Admin',
+            User::ROLE_AKADEMIK => 'Admin Akademik (BAAK)',
+            User::ROLE_ADMIN_SIAKAD => 'Admin SIAKAD (Puskom)',
+            User::ROLE_TU => 'Tata Usaha (TU)',
+            User::ROLE_KEUANGAN => 'Bagian Keuangan',
+            User::ROLE_DOSEN => 'Dosen Pengampu',
+            User::ROLE_ASISTEN_DOSEN => 'Asisten Dosen (Asdos)',
+            User::ROLE_MAHASISWA => 'Mahasiswa',
+        ];
+
+        foreach ($roleMap as $role => $expectedLabel) {
+            $user = User::create([
+                'name' => 'User '.$role,
+                'username' => 'user_'.$role,
+                'email' => $role.'@ukri.ac.id',
+                'role' => $role,
+                'password' => Hash::make('password'),
+            ]);
+
+            $this->assertEquals($expectedLabel, $user->role_label);
+        }
+    }
+
+    /**
+     * Test helper methods role pada User model.
+     */
+    public function test_user_role_helper_methods(): void
+    {
+        $superadmin = User::create([
+            'name' => 'Superadmin',
+            'username' => 'superadmin_test',
+            'email' => 'superadmin_test@ukri.ac.id',
+            'role' => User::ROLE_SUPERADMIN,
+            'password' => Hash::make('password'),
+        ]);
+
+        $this->assertTrue($superadmin->isSuperAdmin());
+        $this->assertTrue($superadmin->isAkademik());
+        $this->assertTrue($superadmin->isAdminSiakad());
+        $this->assertTrue($superadmin->isTu());
+        $this->assertTrue($superadmin->isKeuangan());
+        $this->assertTrue($superadmin->isAdmin());
+        $this->assertTrue($superadmin->hasRole('any_role_allowed_for_superadmin'));
+
+        $asdos = User::create([
+            'name' => 'Asisten Dosen',
+            'username' => 'asdos_test',
+            'email' => 'asdos_test@ukri.ac.id',
+            'role' => User::ROLE_ASISTEN_DOSEN,
+            'password' => Hash::make('password'),
+        ]);
+
+        $this->assertTrue($asdos->isAsdos());
+        $this->assertFalse($asdos->isSuperAdmin());
+        $this->assertFalse($asdos->isMahasiswa());
+        $this->assertTrue($asdos->hasRole(User::ROLE_ASISTEN_DOSEN));
+    }
+
+    /**
+     * Test seeder membuat seluruh 8 akun role dengan kredensial aktif.
+     */
+    public function test_siakad_database_seeder_creates_all_eight_roles(): void
+    {
+        $this->seed(SiakadDatabaseSeeder::class);
+
+        $expectedRoles = [
+            'superadmin',
+            'akademik',
+            'admin_siakad',
+            'tu',
+            'keuangan',
+            'dosen',
+            'asisten_dosen',
+            'mahasiswa',
+        ];
+
+        foreach ($expectedRoles as $role) {
+            $this->assertDatabaseHas('users', [
+                'role' => $role,
+            ]);
+        }
+    }
+
+    /**
+     * Test EnsureUserHasRole middleware memblokir user tanpa izin dan mengizinkan yang berwenang.
+     */
+    public function test_ensure_user_has_role_middleware_enforcement(): void
+    {
+        Route::get('/test-role-protected', function () {
+            return response()->json(['status' => 'authorized']);
+        })->middleware(['auth', 'role:admin_siakad']);
+
+        // 1. Guest diarahkan ke halaman login
+        $guestResponse = $this->get('/test-role-protected');
+        $guestResponse->assertRedirect(route('login'));
+
+        // 2. Mahasiswa ditolak dengan 403 Forbidden
+        $mahasiswa = User::create([
+            'name' => 'Mahasiswa Test',
+            'username' => 'mhs_test',
+            'email' => 'mhs@ukri.ac.id',
+            'role' => User::ROLE_MAHASISWA,
+            'password' => Hash::make('password'),
+        ]);
+
+        $mhsResponse = $this->actingAs($mahasiswa)->get('/test-role-protected');
+        $mhsResponse->assertStatus(403);
+
+        // 3. Admin SIAKAD diizinkan
+        $adminSiakad = User::create([
+            'name' => 'Admin SIAKAD Test',
+            'username' => 'siakad_admin_test',
+            'email' => 'admin_siakad@ukri.ac.id',
+            'role' => User::ROLE_ADMIN_SIAKAD,
+            'password' => Hash::make('password'),
+        ]);
+
+        $adminResponse = $this->actingAs($adminSiakad)->get('/test-role-protected');
+        $adminResponse->assertStatus(200)->assertJson(['status' => 'authorized']);
+
+        // 4. Superadmin selalu diizinkan (universal access)
+        $superadmin = User::create([
+            'name' => 'Super Admin Test',
+            'username' => 'super_test',
+            'email' => 'super@ukri.ac.id',
+            'role' => User::ROLE_SUPERADMIN,
+            'password' => Hash::make('password'),
+        ]);
+
+        $superResponse = $this->actingAs($superadmin)->get('/test-role-protected');
+        $superResponse->assertStatus(200)->assertJson(['status' => 'authorized']);
+    }
+
+    /**
+     * Test bahwa role_label di-share via HandleInertiaRequests ke frontend.
+     */
+    public function test_handle_inertia_requests_shares_user_role_label(): void
+    {
+        $this->seed(SiakadDatabaseSeeder::class);
+
+        $keuangan = User::where('role', User::ROLE_KEUANGAN)->firstOrFail();
+
+        $response = $this->actingAs($keuangan)->get(route('siakad.portal'));
+
+        $response->assertStatus(200);
+        $response->assertInertia(fn (Assert $page) => $page
+            ->where('auth.user.role', 'keuangan')
+            ->where('auth.user.role_label', 'Bagian Keuangan')
+        );
+    }
+
+    /**
+     * Test bahwa /dashboard secara pintar menampilkan komponen dashboard sesuai role yang login.
+     */
+    public function test_smart_dashboard_renders_appropriate_component_per_role(): void
+    {
+        $this->seed(SiakadDatabaseSeeder::class);
+
+        $roleToComponent = [
+            'superadmin' => 'SuperAdmin/Dashboard',
+            'akademik' => 'Akademik/Dashboard',
+            'admin_siakad' => 'Admin/Dashboard',
+            'tu' => 'Tu/Dashboard',
+            'keuangan' => 'Keuangan/Dashboard',
+            'dosen' => 'Lecturer/Dashboard',
+            'asisten_dosen' => 'Asdos/Dashboard',
+            'mahasiswa' => 'Student/Dashboard',
+        ];
+
+        foreach ($roleToComponent as $role => $expectedComponent) {
+            $user = User::where('role', $role)->firstOrFail();
+
+            $response = $this->actingAs($user)->get(route('siakad.dashboard'));
+
+            $response->assertStatus(200);
+            $response->assertInertia(fn (Assert $page) => $page->component($expectedComponent));
+        }
+    }
+
+    /**
+     * Test rute dedicated tiap role dapat diakses dengan otorisasi yang benar.
+     */
+    public function test_dedicated_role_dashboard_routes(): void
+    {
+        $this->seed(SiakadDatabaseSeeder::class);
+
+        $routesAndRoles = [
+            'siakad.superadmin' => ['role' => 'superadmin', 'component' => 'SuperAdmin/Dashboard'],
+            'siakad.akademik' => ['role' => 'akademik', 'component' => 'Akademik/Dashboard'],
+            'siakad.admin' => ['role' => 'admin_siakad', 'component' => 'Admin/Dashboard'],
+            'siakad.tu' => ['role' => 'tu', 'component' => 'Tu/Dashboard'],
+            'siakad.keuangan' => ['role' => 'keuangan', 'component' => 'Keuangan/Dashboard'],
+            'siakad.dosen' => ['role' => 'dosen', 'component' => 'Lecturer/Dashboard'],
+            'siakad.asdos' => ['role' => 'asisten_dosen', 'component' => 'Asdos/Dashboard'],
+        ];
+
+        foreach ($routesAndRoles as $routeName => $data) {
+            $user = User::where('role', $data['role'])->firstOrFail();
+
+            $response = $this->actingAs($user)->get(route($routeName));
+
+            $response->assertStatus(200);
+            $response->assertInertia(fn (Assert $page) => $page->component($data['component']));
+        }
+    }
+
+    /**
+     * Test bahwa auth.profile selalu mencerminkan akun yang sedang login (bukan data hardcoded).
+     */
+    public function test_handle_inertia_requests_shares_dynamic_profile_for_logged_in_user(): void
+    {
+        $this->seed(SiakadDatabaseSeeder::class);
+
+        $superadmin = User::where('username', 'superadmin')->firstOrFail();
+        $this->actingAs($superadmin)
+            ->get(route('siakad.dashboard'))
+            ->assertStatus(200)
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('auth.profile.npm', 'superadmin')
+                ->where('auth.profile.name', $superadmin->name)
+            );
+
+        $mahasiswaUtama = User::where('username', '2210631170000')->firstOrFail();
+        $this->actingAs($mahasiswaUtama)
+            ->get(route('siakad.dashboard'))
+            ->assertStatus(200)
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('auth.profile.npm', '2210631170000')
+                ->where('auth.profile.name', $mahasiswaUtama->name)
+            );
+    }
+
+    /**
+     * Test bahwa Superadmin dapat membuat dan memperbarui akun beserta biodata lengkap.
+     */
+    public function test_superadmin_can_create_and_update_user_with_complete_biodata(): void
+    {
+        $this->seed(SiakadDatabaseSeeder::class);
+
+        $superadmin = User::where('username', 'superadmin')->firstOrFail();
+
+        $this->actingAs($superadmin)
+            ->post(route('siakad.superadmin.users.store'), [
+                'name' => 'Siti Nurhaliza',
+                'username' => '20249990001',
+                'email' => 'siti.nurhaliza@ukri.ac.id',
+                'phone' => '081234567890',
+                'role' => User::ROLE_MAHASISWA,
+                'password' => 'password',
+                'gender' => 'Perempuan',
+                'religion' => 'ISLAM',
+                'birth_place' => 'Bandung',
+                'birth_date' => '2005-05-12',
+                'faculty' => 'FAKULTAS TEKNIK DAN ILMU KOMPUTER',
+                'department' => 'TEKNIK INFORMATIKA',
+                'entry_year' => 2024,
+                'semester' => 3,
+                'address' => 'Jl. Halimun No. 37',
+                'province' => 'JAWA BARAT',
+                'regency' => 'KOTA BANDUNG',
+                'father_name' => 'Ahmad',
+                'mother_name' => 'Aminah',
+                'school_name' => 'SMAN 3 Bandung',
+            ])
+            ->assertRedirect();
+
+        $createdUser = User::where('username', '20249990001')->firstOrFail();
+        $this->assertSame('Perempuan', $createdUser->gender);
+        $this->assertSame('SMAN 3 Bandung', $createdUser->school_name);
+        $this->assertDatabaseHas('students', [
+            'npm' => '20249990001',
+            'name' => 'Siti Nurhaliza',
+            'department' => 'TEKNIK INFORMATIKA',
+        ]);
+
+        $this->actingAs($superadmin)
+            ->put(route('siakad.superadmin.users.update', $createdUser), [
+                'name' => 'Siti Nurhaliza, S.Kom.',
+                'username' => '20249990001',
+                'email' => 'siti.nurhaliza@ukri.ac.id',
+                'phone' => '089999999999',
+                'role' => User::ROLE_MAHASISWA,
+                'faculty' => 'FAKULTAS TEKNIK DAN ILMU KOMPUTER',
+                'department' => 'SISTEM INFORMASI',
+                'entry_year' => 2024,
+                'semester' => 4,
+                'school_name' => 'SMAN 5 Bandung',
+            ])
+            ->assertRedirect();
+
+        $createdUser->refresh();
+        $this->assertSame('Siti Nurhaliza, S.Kom.', $createdUser->name);
+        $this->assertSame('SMAN 5 Bandung', $createdUser->school_name);
+
+        $this->actingAs($createdUser)
+            ->get(route('siakad.dashboard'))
+            ->assertStatus(200)
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('auth.profile.name', 'Siti Nurhaliza, S.Kom.')
+                ->where('auth.profile.school_name', 'SMAN 5 Bandung')
+                ->where('auth.profile.major', 'SISTEM INFORMASI')
+            );
+    }
+}

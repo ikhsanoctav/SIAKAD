@@ -1,0 +1,73 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: siakad-ukri-app
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-8001}:80"
+    environment:
+      APP_NAME: "SIAKAD UKRI"
+      APP_ENV: local
+      APP_KEY: ${APP_KEY:-base64:H9K4aB7xQ2mR5pW8tZ1vL3nY6cE0fJ4uM9sX2bV5kP8=}
+      APP_DEBUG: "true"
+      APP_URL: http://localhost:${APP_PORT:-8001}
+      APP_LOCALE: id
+      APP_FALLBACK_LOCALE: en
+      DB_CONNECTION: pgsql
+      DB_HOST: siakad-postgres
+      DB_PORT: 5432
+      DB_DATABASE: siakad_ukri
+      DB_USERNAME: postgres
+      DB_PASSWORD: ${DB_PASSWORD:-secret}
+      SESSION_DRIVER: database
+      SESSION_LIFETIME: 120
+      CACHE_STORE: database
+      QUEUE_CONNECTION: database
+      RUN_SEEDERS: "true"
+      SIAKAD_API_KEY: ${SIAKAD_API_KEY:-siakad_ukri_secret_token_2026}
+      LMS_UKRI_URL: ${LMS_UKRI_URL:-http://lms-ukri-app}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - .:/var/www/html
+      - /var/www/html/vendor
+    depends_on:
+      siakad-postgres:
+        condition: service_healthy
+    networks:
+      - siakad-network
+      - ukri-shared-network
+
+  siakad-postgres:
+    image: postgres:16-alpine
+    container_name: siakad-ukri-postgres
+    restart: unless-stopped
+    ports:
+      - "${FORWARD_DB_PORT:-5433}:5432"
+    environment:
+      POSTGRES_DB: siakad_ukri
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-secret}
+    volumes:
+      - siakad_ukri_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d siakad_ukri"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+    networks:
+      - siakad-network
+
+networks:
+  siakad-network:
+    driver: bridge
+  ukri-shared-network:
+    name: ukri-shared-network
+    driver: bridge
+
+volumes:
+  siakad_ukri_pgdata:
+    driver: local
