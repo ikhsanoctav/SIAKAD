@@ -736,6 +736,23 @@ class SiakadDatabaseSeeder extends Seeder
             ]
         );
 
+        $poponUser = User::updateOrCreate(
+            ['email' => 'popon.dauni@ukri.ac.id'],
+            [
+                'name' => 'Popon Dauni, S.T., M.Kom.',
+                'username' => '198704152015041005',
+                'role' => User::ROLE_DOSEN,
+                'faculty' => 'Fakultas Ilmu Komputer dan Sistem Informasi',
+                'department' => 'Sistem Informasi',
+                'password' => Hash::make('password'),
+            ]
+        );
+
+        UserRole::updateOrCreate(
+            ['user_id' => $poponUser->id, 'role' => User::ROLE_DOSEN],
+            ['is_primary' => true]
+        );
+
         // Multi-role: Dosen sekaligus memiliki akses Admin Akademik
         UserRole::updateOrCreate(
             ['user_id' => $dosenUser->id, 'role' => User::ROLE_DOSEN],
