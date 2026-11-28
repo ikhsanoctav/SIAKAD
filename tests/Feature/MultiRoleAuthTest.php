@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\CourseClass;
 use App\Models\Student;
+use App\Models\StudyPlan;
 use App\Models\User;
 use Carbon\Carbon;
 use Database\Seeders\SiakadDatabaseSeeder;
@@ -439,6 +440,9 @@ class MultiRoleAuthTest extends TestCase
         $this->seed(SiakadDatabaseSeeder::class);
 
         $studentUser = User::where('username', '2210631170001')->firstOrFail();
+        $student = Student::where('npm', '2210631170001')->firstOrFail();
+        StudyPlan::where('student_id', $student->id)->delete();
+
         $evenClass = CourseClass::whereHas('course', fn ($q) => $q->whereIn('semester', [2, 4, 6, 8]))->firstOrFail();
 
         $this->actingAs($studentUser)
@@ -449,11 +453,32 @@ class MultiRoleAuthTest extends TestCase
             ->assertRedirect()
             ->assertSessionHasNoErrors();
 
-        $student = Student::where('npm', '2210631170001')->firstOrFail();
         $this->assertDatabaseHas('study_plans', [
             'student_id' => $student->id,
             'status' => 'submitted',
             'semester_type' => 'Genap',
         ]);
+
+        // Selama belum di-ACC, mahasiswa masih bisa mengubah pilihan mata kuliah
+        $anotherEvenClass = CourseClass::whereHas('course', fn ($q) => $q->whereIn('semester', [2, 4, 6, 8]))
+            ->where('id', '!=', $evenClass->id)
+            ->firstOrFail();
+
+        $this->actingAs($studentUser)
+            ->post(route('siakad.perwalian.submit'), [
+                'class_ids' => [$evenClass->id, $anotherEvenClass->id],
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        // Setelah di-ACC, mahasiswa tidak bisa mengubah lagi
+        $plan = StudyPlan::where('student_id', $student->id)->where('semester_type', 'Genap')->firstOrFail();
+        $plan->update(['status' => 'approved']);
+
+        $this->actingAs($studentUser)
+            ->post(route('siakad.perwalian.submit'), [
+                'class_ids' => [$evenClass->id],
+            ])
+            ->assertSessionHasErrors('perwalian');
     }
 }

@@ -457,6 +457,18 @@ class SiakadPortalController extends Controller
         $period = AcademicPeriod::current();
         $semesterType = $period?->semester_type ?? 'Genap';
         $academicYear = $period?->academic_year ?? '2025/2026';
+
+        $existingPlan = StudyPlan::where('student_id', $student->id)
+            ->where('academic_year', $academicYear)
+            ->where('semester_type', $semesterType)
+            ->first();
+
+        if ($existingPlan && $existingPlan->status === 'approved') {
+            return back()->withErrors([
+                'perwalian' => 'KRS Perwalian Anda sudah di-ACC oleh Dosen Wali dan tidak dapat diubah kembali.',
+            ]);
+        }
+
         $expectOdd = strcasecmp($semesterType, 'Ganjil') === 0;
 
         $selectedClasses = CourseClass::with('course')->whereIn('id', $data['class_ids'])->get();

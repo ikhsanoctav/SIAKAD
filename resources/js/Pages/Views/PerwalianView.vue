@@ -182,6 +182,19 @@ const perwalianStatusMeta = computed(() => {
     };
 });
 
+const isAlreadyApproved = computed(() => currentStudyPlan.value?.status === 'approved');
+const canEditPerwalian = computed(() => !isAlreadyApproved.value);
+
+const perwalianButtonLabel = computed(() => {
+    if (showPerwalianPicker.value) {
+        return '✕ Tutup Form Perwalian';
+    }
+    if (currentStudyPlan.value && currentStudyPlan.value.status !== 'approved') {
+        return '✏️ Ubah Perwalian';
+    }
+    return '🚀 Mulai Perwalian';
+});
+
 const perwalianError = computed(() => page.props.errors?.perwalian || '');
 </script>
 
@@ -204,12 +217,19 @@ const perwalianError = computed(() => page.props.errors?.perwalian || '');
 
             <div class="flex flex-wrap items-center gap-2">
                 <button
+                    v-if="canEditPerwalian"
                     type="button"
                     @click="showPerwalianPicker = !showPerwalianPicker"
                     class="px-4 py-2 rounded-xl bg-[#8B1419] hover:bg-[#720e12] text-white font-black text-xs shadow-sm transition flex items-center gap-1.5 cursor-pointer"
                 >
-                    <span>{{ showPerwalianPicker ? '✕ Tutup Form Perwalian' : '🚀 Mulai Perwalian' }}</span>
+                    <span>{{ perwalianButtonLabel }}</span>
                 </button>
+                <span
+                    v-else
+                    class="px-3.5 py-2 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold text-xs"
+                >
+                    🔒 Sudah Di-ACC (Terkunci)
+                </span>
                 <button
                     type="button"
                     @click="alert('Lembar Hasil Perwalian Mahasiswa berhasil diekspor ke PDF.')"
