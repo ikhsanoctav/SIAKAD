@@ -102,8 +102,6 @@ const handleRowAction = (attendance, event) => {
 
     if (['hadir', 'izin', 'sakit', 'alpa'].includes(action)) {
         handleCorrect(attendance, action);
-    } else if (action === 'move') {
-        openMoveModal(attendance);
     } else if (action === 'delete') {
         handleDelete(attendance);
     }
@@ -280,19 +278,23 @@ const submitAddAttendance = () => {
                                     <td class="px-5 py-3 font-black uppercase text-slate-800">{{ att.status }}</td>
                                     <td class="px-5 py-3 text-slate-500">{{ att.notes || '-' }}</td>
                                     <td class="px-5 py-3 text-right whitespace-nowrap">
-                                        <select
-                                            value=""
-                                            @change="handleRowAction(att, $event)"
-                                            class="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 cursor-pointer focus:border-red-600 focus:outline-none"
-                                        >
-                                            <option value="" disabled>Pilih Aksi...</option>
-                                            <option value="hadir">Ubah ke Hadir</option>
-                                            <option value="izin">Ubah ke Izin</option>
-                                            <option value="sakit">Ubah ke Sakit</option>
-                                            <option value="alpa">Ubah ke Alpa</option>
-                                            <option value="move">Pindah Kelas / Pertemuan</option>
-                                            <option value="delete">Hapus Presensi</option>
-                                        </select>
+                                        <div class="inline-flex items-center gap-1.5">
+                                            <select
+                                                value=""
+                                                @change="handleRowAction(att, $event)"
+                                                class="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 cursor-pointer focus:border-red-600 focus:outline-none"
+                                            >
+                                                <option value="" disabled>Pilih Aksi...</option>
+                                                <option value="hadir">Ubah ke Hadir</option>
+                                                <option value="izin">Ubah ke Izin</option>
+                                                <option value="sakit">Ubah ke Sakit</option>
+                                                <option value="alpa">Ubah ke Alpa</option>
+                                                <option value="delete">Hapus Presensi</option>
+                                            </select>
+                                            <button type="button" @click="openMoveModal(att)" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs cursor-pointer">
+                                                Pindah Kelas
+                                            </button>
+                                        </div>
                                     </td>
                                 </tr>
                             </tbody>
