@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\CourseClassApiController;
 use App\Http\Controllers\Api\GradeSyncApiController;
 use App\Http\Controllers\Api\HealthApiController;
+use App\Http\Controllers\Api\StudentApiController;
 use App\Http\Controllers\Api\StudentKrsApiController;
 use Illuminate\Support\Facades\Route;
 
@@ -25,6 +26,10 @@ Route::prefix('v1')->group(function () {
         // Master Kelas & Roster Perwalian
         Route::get('/classes', [CourseClassApiController::class, 'index']);
         Route::get('/classes/{classId}/roster', [CourseClassApiController::class, 'roster']);
+
+        // Data Master Mahasiswa (SIAKAD <-> LMS)
+        Route::get('/students', [StudentApiController::class, 'index']);
+        Route::post('/students/sync', [StudentApiController::class, 'sync']);
 
         // Data KRS Mahasiswa & Approval Perwalian
         Route::get('/students/{npm}/krs', [StudentKrsApiController::class, 'krs']);

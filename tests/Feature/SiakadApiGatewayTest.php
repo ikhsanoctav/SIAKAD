@@ -141,4 +141,51 @@ class SiakadApiGatewayTest extends TestCase
             'grade_letter' => 'A',
         ]);
     }
+
+    /**
+     * Test sinkronisasi data mahasiswa dua arah (SIAKAD <-> LMS) via REST API Gateway.
+     */
+    public function test_api_gateway_can_list_and_sync_students_bidirectionally(): void
+    {
+        $listResponse = $this->withHeaders([
+            'X-API-KEY' => 'siakad_ukri_secret_token_2026',
+        ])->getJson('/api/v1/students');
+
+        $listResponse->assertStatus(200)
+            ->assertJsonPath('status', 'success')
+            ->assertJsonFragment([
+                'npm' => '2210631170001',
+            ]);
+
+        $syncResponse = $this->withHeaders([
+            'X-API-KEY' => 'siakad_ukri_secret_token_2026',
+        ])->postJson('/api/v1/students/sync', [
+            'students' => [
+                [
+                    'npm' => '2210631179999',
+                    'name' => 'Mahasiswa Sinkron LMS',
+                    'email' => 'sync.lms@mhs.ukri.ac.id',
+                    'department' => 'Teknik Informatika',
+                    'entry_year' => 2024,
+                    'semester' => 2,
+                ],
+            ],
+        ]);
+
+        $syncResponse->assertStatus(200)
+            ->assertJson([
+                'status' => 'success',
+                'synced_count' => 1,
+            ]);
+
+        $this->assertDatabaseHas('students', [
+            'npm' => '2210631179999',
+            'name' => 'Mahasiswa Sinkron LMS',
+        ]);
+
+        $this->assertDatabaseHas('users', [
+            'username' => '2210631179999',
+            'role' => 'mahasiswa',
+        ]);
+    }
 }
