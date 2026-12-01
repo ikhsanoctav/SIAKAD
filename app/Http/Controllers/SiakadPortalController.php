@@ -112,7 +112,8 @@ class SiakadPortalController extends Controller
             'assistantAssignments',
             'announcements',
             'allUsers',
-            'studentStats'
+            'studentStats',
+            'students'
         );
     }
 

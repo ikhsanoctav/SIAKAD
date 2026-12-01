@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\ClassAttendance;
 use App\Models\ClassMeeting;
 use App\Models\CourseClass;
 use App\Models\Lecturer;
@@ -557,6 +558,56 @@ class MultiRoleAuthTest extends TestCase
             'class_meeting_id' => $meeting->id,
             'student_id' => $student->id,
             'status' => 'izin',
+        ]);
+
+        // Admin SIAKAD dapat menambah/mengubah absensi mahasiswa secara langsung
+        $this->actingAs($adminSiakad)
+            ->post(route('siakad.akademik.attendance.upsert', $meeting), [
+                'student_id' => $student->id,
+                'status' => 'hadir',
+                'reason' => 'Mahasiswa hadir namun kendala scan QR',
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $attendance = ClassAttendance::where('class_meeting_id', $meeting->id)
+            ->where('student_id', $student->id)
+            ->firstOrFail();
+
+        $this->assertSame('hadir', $attendance->status);
+
+        // Admin SIAKAD dapat memindahkan presensi jika tercatat di kelas/pertemuan yang keliru
+        $otherMeeting = ClassMeeting::where('id', '!=', $meeting->id)->firstOrFail();
+
+        $this->actingAs($adminSiakad)
+            ->post(route('siakad.akademik.attendance.move', $attendance), [
+                'target_meeting_id' => $otherMeeting->id,
+                'status' => 'hadir',
+                'reason' => 'Mahasiswa keliru absen di kelas sebelumnya',
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('class_attendances', [
+            'class_meeting_id' => $otherMeeting->id,
+            'student_id' => $student->id,
+            'status' => 'hadir',
+        ]);
+
+        // Admin SIAKAD dapat menghapus presensi yang keliru
+        $movedAttendance = ClassAttendance::where('class_meeting_id', $otherMeeting->id)
+            ->where('student_id', $student->id)
+            ->firstOrFail();
+
+        $this->actingAs($adminSiakad)
+            ->delete(route('siakad.akademik.attendance.delete', $movedAttendance), [
+                'reason' => 'Catatan absensi ganda dan keliru',
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseMissing('class_attendances', [
+            'id' => $movedAttendance->id,
         ]);
     }
 }

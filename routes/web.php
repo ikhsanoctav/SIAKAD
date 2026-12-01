@@ -87,6 +87,9 @@ Route::middleware('auth')->group(function () {
     Route::middleware('role:akademik,superadmin')->prefix('akademik')->name('siakad.akademik.')->group(function () {
         Route::post('/periods/{period}/toggle', [AkademikController::class, 'togglePeriod'])->name('periods.toggle');
         Route::post('/attendance/{attendance}/correct', [AkademikController::class, 'correctAttendance'])->name('attendance.correct');
+        Route::post('/meetings/{meeting}/attendance', [AkademikController::class, 'upsertMeetingAttendance'])->name('attendance.upsert');
+        Route::post('/attendance/{attendance}/move', [AkademikController::class, 'moveAttendance'])->name('attendance.move');
+        Route::delete('/attendance/{attendance}', [AkademikController::class, 'deleteAttendance'])->name('attendance.delete');
         Route::post('/classes/{courseClass}/grades/lock', [AkademikController::class, 'lockClassGrades'])->name('grades.lock');
         Route::post('/replacement-classes/{meeting}/decide', [SiakadPortalController::class, 'decideReplacementClass'])->name('replacement.decide');
     });
