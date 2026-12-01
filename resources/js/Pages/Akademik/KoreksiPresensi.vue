@@ -2,6 +2,7 @@
 import { ref, computed, watch } from 'vue';
 import { router } from '@inertiajs/vue3';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import SearchableSelect from '@/Components/SearchableSelect.vue';
 import HotlineModal from '@/Components/Modals/HotlineModal.vue';
 import AccountModal from '@/Components/Modals/AccountModal.vue';
 
@@ -17,35 +18,38 @@ const selectedClassId = ref(props.classes[0]?.id || null);
 const selectedMeetingNumber = ref(props.classes[0]?.meetings?.[0]?.meeting_number || 1);
 const correctionReason = ref('');
 const studentSearch = ref('');
-const classSearch = ref('');
-const isClassDropdownOpen = ref(false);
+
+const formatDate = (dateStr) => {
+    if (!dateStr) return '-';
+    return String(dateStr).slice(0, 10);
+};
 
 const selectedClass = computed(() => props.classes.find(c => c.id === selectedClassId.value) || props.classes[0]);
 const currentMeeting = computed(() => selectedClass.value?.meetings?.find(m => m.meeting_number === selectedMeetingNumber.value) || selectedClass.value?.meetings?.[0]);
 
-const filteredClasses = computed(() => {
-    const q = classSearch.value.trim().toLowerCase();
-    if (!q) return props.classes;
-    return props.classes.filter(c =>
-        (c.siakad_class_id || '').toLowerCase().includes(q)
-        || (c.class_code || '').toLowerCase().includes(q)
-        || (c.course?.code || '').toLowerCase().includes(q)
-        || (c.course?.name || '').toLowerCase().includes(q)
-        || (c.lecturer?.name || '').toLowerCase().includes(q)
-    );
-});
+const classOptions = computed(() =>
+    props.classes.map(c => ({
+        value: c.id,
+        label: `${c.siakad_class_id} - ${c.course?.name || '-'}`,
+        sublabel: `${c.class_code || '-'} • ${c.lecturer?.name || '-'}`,
+    }))
+);
 
-const selectClass = (cls) => {
-    selectedClassId.value = cls.id;
-    classSearch.value = '';
-    isClassDropdownOpen.value = false;
-};
+const meetingOptions = computed(() =>
+    (selectedClass.value?.meetings || []).map(m => ({
+        value: m.meeting_number,
+        label: `Pertemuan ${m.meeting_number} (${formatDate(m.meeting_date)})`,
+        sublabel: m.topic || null,
+    }))
+);
 
-const closeClassDropdownDelayed = () => {
-    setTimeout(() => {
-        isClassDropdownOpen.value = false;
-    }, 150);
-};
+const studentOptions = computed(() =>
+    props.students.map(st => ({
+        value: st.id,
+        label: `${st.npm} - ${st.name}`,
+        sublabel: st.department || null,
+    }))
+);
 
 watch(selectedClassId, () => {
     const meetings = selectedClass.value?.meetings || [];
@@ -101,6 +105,14 @@ const moveForm = ref({
 });
 
 const targetMoveClass = computed(() => props.classes.find(c => c.id === moveForm.value.target_class_id) || props.classes[0]);
+
+const targetMeetingOptions = computed(() =>
+    (targetMoveClass.value?.meetings || []).map(m => ({
+        value: m.id,
+        label: `Pertemuan ${m.meeting_number} (${formatDate(m.meeting_date)})`,
+        sublabel: m.topic || null,
+    }))
+);
 
 watch(() => moveForm.value.target_class_id, () => {
     const meetings = targetMoveClass.value?.meetings || [];
@@ -184,59 +196,32 @@ const submitAddAttendance = () => {
             @open-account="showAccountModal = true"
         >
             <div class="space-y-5">
-                <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs grid grid-cols-1 sm:grid-cols-4 gap-4 text-xs">
-                    <div class="relative">
+                <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+                    <div>
                         <label class="font-black uppercase text-[10px] text-slate-500 block mb-1">Kelas Perkuliahan</label>
-                        <div class="relative">
-                            <input
-                                v-model="classSearch"
-                                type="text"
-                                @focus="isClassDropdownOpen = true"
-                                @blur="closeClassDropdownDelayed"
-                                :placeholder="selectedClass ? `${selectedClass.siakad_class_id} - ${selectedClass.course?.name}` : 'Cari kode / mata kuliah / dosen...'"
-                                class="w-full rounded-xl border-slate-300 text-xs font-bold pr-8 placeholder:text-slate-700 focus:placeholder:text-slate-400"
-                            />
-                            <button
-                                type="button"
-                                @mousedown.prevent="isClassDropdownOpen = !isClassDropdownOpen"
-                                class="absolute inset-y-0 right-2 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer"
-                            >
-                                &#9662;
-                            </button>
-                        </div>
-                        <div
-                            v-if="isClassDropdownOpen"
-                            class="absolute z-30 mt-1 w-full max-h-64 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg divide-y divide-slate-100"
-                        >
-                            <div v-if="filteredClasses.length === 0" class="px-3 py-2.5 text-slate-400 text-xs">
-                                Kelas tidak ditemukan.
-                            </div>
-                            <button
-                                v-for="c in filteredClasses"
-                                :key="c.id"
-                                type="button"
-                                @mousedown.prevent="selectClass(c)"
-                                class="w-full text-left px-3 py-2 hover:bg-red-50 transition cursor-pointer"
-                                :class="c.id === selectedClassId ? 'bg-red-50/80 text-red-800 font-bold' : 'text-slate-700'"
-                            >
-                                <div class="text-xs font-bold">{{ c.siakad_class_id }} - {{ c.course?.name }}</div>
-                                <div class="text-[10px] text-slate-500">{{ c.class_code }} &bull; {{ c.lecturer?.name || '-' }}</div>
-                            </button>
-                        </div>
+                        <SearchableSelect
+                            v-model="selectedClassId"
+                            :options="classOptions"
+                            placeholder="Cari kelas / mata kuliah / dosen..."
+                            empty-text="Kelas tidak ditemukan."
+                        />
                     </div>
                     <div>
                         <label class="font-black uppercase text-[10px] text-slate-500 block mb-1">Pertemuan</label>
-                        <select v-model="selectedMeetingNumber" class="w-full rounded-xl border-slate-300 text-xs font-bold">
-                            <option v-for="m in (selectedClass?.meetings || [])" :key="m.id" :value="m.meeting_number">Pertemuan {{ m.meeting_number }} ({{ m.meeting_date }})</option>
-                        </select>
+                        <SearchableSelect
+                            v-model="selectedMeetingNumber"
+                            :options="meetingOptions"
+                            placeholder="Cari pertemuan / tanggal..."
+                            empty-text="Pertemuan tidak ditemukan."
+                        />
                     </div>
                     <div>
                         <label class="font-black uppercase text-[10px] text-slate-500 block mb-1">Cari Mahasiswa / NPM</label>
-                        <input v-model="studentSearch" type="text" placeholder="Ketik nama atau NPM..." class="w-full rounded-xl border-slate-300 text-xs" />
+                        <input v-model="studentSearch" type="text" placeholder="Ketik nama atau NPM..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:border-red-600 focus:outline-none" />
                     </div>
                     <div>
                         <label class="font-black uppercase text-[10px] text-slate-500 block mb-1">Alasan Wajib Koreksi</label>
-                        <input v-model="correctionReason" type="text" placeholder="Contoh: Salah kelas / revisi dosen..." class="w-full rounded-xl border-slate-300 text-xs" />
+                        <input v-model="correctionReason" type="text" placeholder="Contoh: Salah kelas / revisi dosen..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:border-red-600 focus:outline-none" />
                     </div>
                 </div>
 
@@ -301,7 +286,7 @@ const submitAddAttendance = () => {
 
         <!-- Modal Pindah Kelas / Pertemuan -->
         <div v-if="movingAttendance" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
-            <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md overflow-hidden">
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md overflow-visible">
                 <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
                     <div>
                         <h3 class="text-sm font-black text-slate-900">Pindahkan Presensi ke Kelas yang Benar</h3>
@@ -312,15 +297,21 @@ const submitAddAttendance = () => {
                 <form @submit.prevent="submitMoveAttendance" class="p-5 space-y-3.5 text-xs">
                     <div>
                         <label class="block font-bold text-slate-700 mb-1">Kelas Tujuan</label>
-                        <select v-model="moveForm.target_class_id" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold">
-                            <option v-for="c in classes" :key="c.id" :value="c.id">{{ c.siakad_class_id }} - {{ c.course?.name }}</option>
-                        </select>
+                        <SearchableSelect
+                            v-model="moveForm.target_class_id"
+                            :options="classOptions"
+                            placeholder="Cari kelas tujuan..."
+                            empty-text="Kelas tidak ditemukan."
+                        />
                     </div>
                     <div>
                         <label class="block font-bold text-slate-700 mb-1">Pertemuan Tujuan</label>
-                        <select v-model="moveForm.target_meeting_id" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold">
-                            <option v-for="m in (targetMoveClass?.meetings || [])" :key="m.id" :value="m.id">Pertemuan {{ m.meeting_number }} ({{ m.meeting_date }})</option>
-                        </select>
+                        <SearchableSelect
+                            v-model="moveForm.target_meeting_id"
+                            :options="targetMeetingOptions"
+                            placeholder="Cari pertemuan tujuan..."
+                            empty-text="Pertemuan tidak ditemukan."
+                        />
                     </div>
                     <div>
                         <label class="block font-bold text-slate-700 mb-1">Status Presensi</label>
@@ -345,7 +336,7 @@ const submitAddAttendance = () => {
 
         <!-- Modal Tambah / Input Absensi Mahasiswa -->
         <div v-if="showAddModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
-            <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md overflow-hidden">
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md overflow-visible">
                 <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
                     <div>
                         <h3 class="text-sm font-black text-slate-900">Tambah / Input Absensi Mahasiswa</h3>
@@ -356,9 +347,12 @@ const submitAddAttendance = () => {
                 <form @submit.prevent="submitAddAttendance" class="p-5 space-y-3.5 text-xs">
                     <div>
                         <label class="block font-bold text-slate-700 mb-1">Mahasiswa</label>
-                        <select v-model="addForm.student_id" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold">
-                            <option v-for="st in students" :key="st.id" :value="st.id">{{ st.npm }} - {{ st.name }}</option>
-                        </select>
+                        <SearchableSelect
+                            v-model="addForm.student_id"
+                            :options="studentOptions"
+                            placeholder="Cari NPM atau nama mahasiswa..."
+                            empty-text="Mahasiswa tidak ditemukan."
+                        />
                     </div>
                     <div>
                         <label class="block font-bold text-slate-700 mb-1">Status Presensi</label>
