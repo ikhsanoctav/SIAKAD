@@ -35,7 +35,7 @@ const props = defineProps({
 
 const page = usePage();
 const authUser = computed(() => page.props.auth?.user);
-const isStaffRole = computed(() => ['tu', 'akademik', 'superadmin'].includes(authUser.value?.role));
+const isStaffRole = computed(() => ['tu', 'akademik', 'admin_siakad', 'admin', 'superadmin'].includes(authUser.value?.role));
 
 const showHotlineModal = ref(false);
 const showAccountModal = ref(false);

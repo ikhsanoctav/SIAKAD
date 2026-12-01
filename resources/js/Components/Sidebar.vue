@@ -185,25 +185,38 @@ const menuSections = computed(() => {
     });
 
     // 2. Menu Spesifik Per Role (Strictly Separated)
-    if (isSuper) {
+    if (isSuper || isAdminSiakad) {
         sections.push({
-            title: 'Kendali Sistem (UPT IT)',
+            title: isAdminSiakad ? 'Super Admin SIAKAD (Kendali Penuh)' : 'Kendali Sistem (UPT IT)',
             items: [
-                { key: 'superadmin_users', label: 'MANAJEMEN USER & ROLE', icon: 'advisory', badge: 'UPT IT' },
+                { key: 'superadmin_users', label: 'MANAJEMEN USER & ROLE', icon: 'advisory', badge: 'Super' },
                 { key: 'audit_logs', label: 'AUDIT LOG & OVERRIDE', icon: 'dhs', badge: 'Log' },
                 { key: 'helpdesk', label: 'HELPDESK & TIKET', icon: 'leave', badge: null },
                 { key: 'api', label: 'REST API GATEWAY', icon: 'api', badge: 'Live' },
             ],
         });
         sections.push({
-            title: 'Superadmin Lintas Unit',
+            title: 'Akademik, Jadwal & Presensi',
             items: [
-                { key: 'periode_nilai', label: 'PERIODE & KUNCI NILAI', icon: 'khs', badge: null },
+                { key: 'jadwal', label: 'JADWAL KULIAH', icon: 'schedule', badge: 'Edit' },
+                { key: 'kehadiran', label: 'PRESENSI & ABSENSI', icon: 'attendance', badge: 'Edit' },
                 { key: 'koreksi_presensi', label: 'KOREKSI PRESENSI', icon: 'attendance', badge: 'Audit' },
+                { key: 'periode_nilai', label: 'PERIODE & KUNCI NILAI', icon: 'khs', badge: null },
+                { key: 'dosen_penilaian', label: 'INPUT NILAI DOSEN', icon: 'khs', badge: null },
+                { key: 'kalender_akademik', label: 'KALENDER AKADEMIK', icon: 'calendar', badge: null },
+                { key: 'perwalian', label: 'VALIDASI KRS', icon: 'advisory', badge: null },
+                { key: 'pengajuan_cuti', label: 'VERIFIKASI CUTI', icon: 'leave', badge: null },
+            ],
+        });
+        sections.push({
+            title: 'Layanan Lintas Unit',
+            items: [
                 { key: 'keuangan_tagihan', label: 'TAGIHAN & KUITANSI', icon: 'payment_history', badge: null },
                 { key: 'wr2_dispensasi', label: 'DISPENSASI WR II', icon: 'agreement', badge: null },
                 { key: 'wr3_cari', label: 'CARI MAHASISWA (NPM)', icon: 'biodata', badge: null },
                 { key: 'layanan_surat', label: 'LAYANAN SURAT & QR', icon: 'agreement', badge: null },
+                { key: 'tu_nilai', label: 'NILAI & EKSPOR (TU)', icon: 'khs', badge: null },
+                { key: 'kartu_ujian', label: 'KARTU UJIAN', icon: 'exam_card', badge: null },
             ],
         });
     } else if (isAkademik) {
@@ -216,15 +229,6 @@ const menuSections = computed(() => {
                 { key: 'kalender_akademik', label: 'KALENDER AKADEMIK', icon: 'calendar', badge: null },
                 { key: 'perwalian', label: 'VALIDASI KRS', icon: 'advisory', badge: null },
                 { key: 'pengajuan_cuti', label: 'VERIFIKASI CUTI', icon: 'leave', badge: null },
-            ],
-        });
-    } else if (isAdminSiakad) {
-        sections.push({
-            title: 'Operasional & Integrasi',
-            items: [
-                { key: 'helpdesk', label: 'HELPDESK & TIKET', icon: 'leave', badge: 'Puskom' },
-                { key: 'api', label: 'REST API GATEWAY', icon: 'api', badge: 'Live' },
-                { key: 'kalender_akademik', label: 'KALENDER AKADEMIK', icon: 'calendar', badge: null },
             ],
         });
     } else if (isTu) {

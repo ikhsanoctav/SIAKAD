@@ -23,8 +23,9 @@ class EnsureUserHasRole
 
         $activeRole = ($request->hasSession() ? $request->session()->get('active_role') : null) ?: $user->role;
 
-        // Super Admin memiliki hak akses universal ke seluruh modul (Superadmin Override)
-        if ($user->role === 'superadmin' || $activeRole === 'superadmin') {
+        // Super Admin & Admin SIAKAD memiliki hak akses universal ke seluruh modul (Superadmin Override)
+        if (in_array($user->role, ['superadmin', 'admin_siakad', 'admin'], true)
+            || in_array($activeRole, ['superadmin', 'admin_siakad', 'admin'], true)) {
             return $next($request);
         }
 

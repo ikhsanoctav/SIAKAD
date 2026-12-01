@@ -135,6 +135,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/dhs', [SiakadPortalController::class, 'dhs'])->name('siakad.dhs');
     Route::get('/history-pembayaran', [SiakadPortalController::class, 'historyPembayaran'])->name('siakad.history-pembayaran');
     Route::get('/jadwal', [SiakadPortalController::class, 'jadwal'])->name('siakad.jadwal');
+    Route::post('/jadwal/{courseClass}/update', [SiakadPortalController::class, 'updateSchedule'])
+        ->middleware('role:akademik,admin_siakad,superadmin')
+        ->name('siakad.jadwal.update');
     Route::get('/kalender-akademik', [SiakadPortalController::class, 'kalenderAkademik'])->name('siakad.kalender-akademik');
     Route::get('/kartu-ujian', [SiakadPortalController::class, 'kartuUjian'])->name('siakad.kartu-ujian');
     Route::get('/kehadiran', [SiakadPortalController::class, 'kehadiran'])->name('siakad.kehadiran');

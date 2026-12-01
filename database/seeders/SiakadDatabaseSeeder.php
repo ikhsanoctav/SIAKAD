@@ -753,6 +753,49 @@ class SiakadDatabaseSeeder extends Seeder
             ['is_primary' => true]
         );
 
+        $otherDosenAccounts = [
+            [
+                'email' => 'dosen.siti@ukri.ac.id',
+                'name' => 'Dr. Siti Nurhaliza, S.Kom., M.Cs.',
+                'username' => '198807152014042001',
+                'faculty' => 'Fakultas Sains dan Terapan',
+                'department' => 'Teknik Informatika',
+            ],
+            [
+                'email' => 'dosen.budi@ukri.ac.id',
+                'name' => 'Budi Hartono, S.T., M.Kom.',
+                'username' => '198611202012101003',
+                'faculty' => 'Fakultas Sains dan Terapan',
+                'department' => 'Teknik Informatika',
+            ],
+            [
+                'email' => 'ratna.k@ukri.ac.id',
+                'name' => 'Ratna Kusumawati, S.T., M.Kom.',
+                'username' => '199002102016012002',
+                'faculty' => 'Fakultas Sains dan Terapan',
+                'department' => 'Sistem Informasi',
+            ],
+        ];
+
+        foreach ($otherDosenAccounts as $dosenAcc) {
+            $syncedDosenUser = User::updateOrCreate(
+                ['email' => $dosenAcc['email']],
+                [
+                    'name' => $dosenAcc['name'],
+                    'username' => $dosenAcc['username'],
+                    'role' => User::ROLE_DOSEN,
+                    'faculty' => $dosenAcc['faculty'],
+                    'department' => $dosenAcc['department'],
+                    'password' => Hash::make('password'),
+                ]
+            );
+
+            UserRole::updateOrCreate(
+                ['user_id' => $syncedDosenUser->id, 'role' => User::ROLE_DOSEN],
+                ['is_primary' => true]
+            );
+        }
+
         // Multi-role: Dosen sekaligus memiliki akses Admin Akademik
         UserRole::updateOrCreate(
             ['user_id' => $dosenUser->id, 'role' => User::ROLE_DOSEN],

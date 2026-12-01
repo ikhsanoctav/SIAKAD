@@ -332,6 +332,36 @@ class SiakadPortalController extends Controller
     }
 
     /**
+     * Perbarui jadwal kelas perkuliahan (Admin SIAKAD / Superadmin / BAAK).
+     */
+    public function updateSchedule(Request $request, CourseClass $courseClass): RedirectResponse
+    {
+        $data = $request->validate([
+            'schedule_day' => ['required', 'string', 'in:Senin,Selasa,Rabu,Kamis,Jumat,Sabtu'],
+            'schedule_time' => ['required', 'string', 'max:50'],
+            'room' => ['required', 'string', 'max:100'],
+            'class_code' => ['required', 'string', 'max:30'],
+            'lecturer_id' => ['required', 'integer', 'exists:lecturers,id'],
+        ]);
+
+        $oldValues = $courseClass->only(['schedule_day', 'schedule_time', 'room', 'class_code', 'lecturer_id']);
+
+        $courseClass->update($data);
+
+        AuditLogService::record(
+            $request,
+            'schedule.updated',
+            'CourseClass',
+            $courseClass->id,
+            'Pembaruan jadwal perkuliahan kelas '.$courseClass->siakad_class_id,
+            $oldValues,
+            $data
+        );
+
+        return back()->with('success', 'Jadwal kelas '.$courseClass->siakad_class_id.' berhasil diperbarui.');
+    }
+
+    /**
      * 6. Kalender Akademik Universitas
      */
     public function kalenderAkademik(Request $request): Response
@@ -528,7 +558,7 @@ class SiakadPortalController extends Controller
         $user = $request->user();
         $activeRole = $user ? ($request->session()->get('active_role') ?: $user->role) : null;
 
-        if ($activeRole !== User::ROLE_SUPERADMIN) {
+        if (! in_array($activeRole, [User::ROLE_SUPERADMIN, User::ROLE_ADMIN_SIAKAD, 'admin'], true)) {
             [$allowed, $reason] = $this->checkMeetingScheduleWindow($meeting);
             if (! $allowed) {
                 return back()->withErrors(['schedule' => $reason]);

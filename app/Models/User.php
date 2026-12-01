@@ -161,7 +161,7 @@ class User extends Authenticatable
 
     public function isSuperAdmin(): bool
     {
-        return $this->role === self::ROLE_SUPERADMIN;
+        return in_array($this->role, [self::ROLE_SUPERADMIN, self::ROLE_ADMIN_SIAKAD, 'admin'], true);
     }
 
     public function isAkademik(): bool

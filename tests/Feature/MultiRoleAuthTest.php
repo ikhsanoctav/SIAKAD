@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\ClassMeeting;
 use App\Models\CourseClass;
+use App\Models\Lecturer;
 use App\Models\Student;
 use App\Models\StudyPlan;
 use App\Models\User;
@@ -480,5 +482,81 @@ class MultiRoleAuthTest extends TestCase
                 'class_ids' => [$evenClass->id],
             ])
             ->assertSessionHasErrors('perwalian');
+    }
+
+    /**
+     * Test bahwa seluruh dosen di seeder memiliki akun login yang sinkron dan Admin SIAKAD memiliki akses Super Admin (termasuk ubah jadwal & absensi).
+     */
+    public function test_all_lecturers_have_synced_accounts_and_admin_siakad_has_superadmin_access(): void
+    {
+        $this->seed(SiakadDatabaseSeeder::class);
+
+        $expectedLecturerEmails = [
+            'dosen@ukri.ac.id',
+            'popon.dauni@ukri.ac.id',
+            'dosen.siti@ukri.ac.id',
+            'dosen.budi@ukri.ac.id',
+            'ratna.k@ukri.ac.id',
+        ];
+
+        foreach ($expectedLecturerEmails as $email) {
+            $this->assertDatabaseHas('users', [
+                'email' => $email,
+                'role' => User::ROLE_DOSEN,
+            ]);
+        }
+
+        $adminSiakad = User::where('role', User::ROLE_ADMIN_SIAKAD)->firstOrFail();
+        $this->assertTrue($adminSiakad->isSuperAdmin());
+
+        // Admin SIAKAD dapat mengakses halaman Superadmin Users
+        $this->actingAs($adminSiakad)
+            ->get(route('siakad.superadmin.users'))
+            ->assertStatus(200);
+
+        // Admin SIAKAD dapat mengubah jadwal kelas
+        $courseClass = CourseClass::firstOrFail();
+        $lecturer = Lecturer::firstOrFail();
+
+        $this->actingAs($adminSiakad)
+            ->post(route('siakad.jadwal.update', $courseClass), [
+                'schedule_day' => 'Rabu',
+                'schedule_time' => '09:00 - 11:30 WIB',
+                'room' => 'Ruang 401 Gedung A',
+                'class_code' => $courseClass->class_code,
+                'lecturer_id' => $lecturer->id,
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('course_classes', [
+            'id' => $courseClass->id,
+            'schedule_day' => 'Rabu',
+            'schedule_time' => '09:00 - 11:30 WIB',
+            'room' => 'Ruang 401 Gedung A',
+        ]);
+
+        // Admin SIAKAD dapat mengubah presensi/absensi manual
+        $meeting = ClassMeeting::firstOrFail();
+        $student = Student::firstOrFail();
+
+        $this->actingAs($adminSiakad)
+            ->post(route('siakad.attendance.save-manual', $meeting), [
+                'attendances' => [
+                    [
+                        'student_id' => $student->id,
+                        'status' => 'izin',
+                        'notes' => 'Diubah oleh Admin SIAKAD',
+                    ],
+                ],
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('class_attendances', [
+            'class_meeting_id' => $meeting->id,
+            'student_id' => $student->id,
+            'status' => 'izin',
+        ]);
     }
 }

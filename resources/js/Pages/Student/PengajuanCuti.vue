@@ -31,7 +31,7 @@ const props = defineProps({
 
 const page = usePage();
 const authUser = computed(() => page.props.auth?.user);
-const isStaffVerifier = computed(() => ['akademik', 'tu', 'superadmin'].includes(authUser.value?.role));
+const isStaffVerifier = computed(() => ['akademik', 'tu', 'admin_siakad', 'admin', 'superadmin'].includes(authUser.value?.role));
 
 const leaveQueue = ref([
     { id: 1, npm: '2210631170007', name: 'Gita Gutawa Putri', prodi: 'Teknik Informatika', reason: 'Pertukaran Mahasiswa Merdeka', status: 'Menunggu Verifikasi' },
