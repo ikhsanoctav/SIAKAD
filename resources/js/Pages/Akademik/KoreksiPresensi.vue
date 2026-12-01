@@ -17,9 +17,35 @@ const selectedClassId = ref(props.classes[0]?.id || null);
 const selectedMeetingNumber = ref(props.classes[0]?.meetings?.[0]?.meeting_number || 1);
 const correctionReason = ref('');
 const studentSearch = ref('');
+const classSearch = ref('');
+const isClassDropdownOpen = ref(false);
 
 const selectedClass = computed(() => props.classes.find(c => c.id === selectedClassId.value) || props.classes[0]);
 const currentMeeting = computed(() => selectedClass.value?.meetings?.find(m => m.meeting_number === selectedMeetingNumber.value) || selectedClass.value?.meetings?.[0]);
+
+const filteredClasses = computed(() => {
+    const q = classSearch.value.trim().toLowerCase();
+    if (!q) return props.classes;
+    return props.classes.filter(c =>
+        (c.siakad_class_id || '').toLowerCase().includes(q)
+        || (c.class_code || '').toLowerCase().includes(q)
+        || (c.course?.code || '').toLowerCase().includes(q)
+        || (c.course?.name || '').toLowerCase().includes(q)
+        || (c.lecturer?.name || '').toLowerCase().includes(q)
+    );
+});
+
+const selectClass = (cls) => {
+    selectedClassId.value = cls.id;
+    classSearch.value = '';
+    isClassDropdownOpen.value = false;
+};
+
+const closeClassDropdownDelayed = () => {
+    setTimeout(() => {
+        isClassDropdownOpen.value = false;
+    }, 150);
+};
 
 watch(selectedClassId, () => {
     const meetings = selectedClass.value?.meetings || [];
@@ -159,11 +185,44 @@ const submitAddAttendance = () => {
         >
             <div class="space-y-5">
                 <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs grid grid-cols-1 sm:grid-cols-4 gap-4 text-xs">
-                    <div>
+                    <div class="relative">
                         <label class="font-black uppercase text-[10px] text-slate-500 block mb-1">Kelas Perkuliahan</label>
-                        <select v-model="selectedClassId" class="w-full rounded-xl border-slate-300 text-xs font-bold">
-                            <option v-for="c in classes" :key="c.id" :value="c.id">{{ c.siakad_class_id }} - {{ c.course?.name }}</option>
-                        </select>
+                        <div class="relative">
+                            <input
+                                v-model="classSearch"
+                                type="text"
+                                @focus="isClassDropdownOpen = true"
+                                @blur="closeClassDropdownDelayed"
+                                :placeholder="selectedClass ? `${selectedClass.siakad_class_id} - ${selectedClass.course?.name}` : 'Cari kode / mata kuliah / dosen...'"
+                                class="w-full rounded-xl border-slate-300 text-xs font-bold pr-8 placeholder:text-slate-700 focus:placeholder:text-slate-400"
+                            />
+                            <button
+                                type="button"
+                                @mousedown.prevent="isClassDropdownOpen = !isClassDropdownOpen"
+                                class="absolute inset-y-0 right-2 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer"
+                            >
+                                &#9662;
+                            </button>
+                        </div>
+                        <div
+                            v-if="isClassDropdownOpen"
+                            class="absolute z-30 mt-1 w-full max-h-64 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg divide-y divide-slate-100"
+                        >
+                            <div v-if="filteredClasses.length === 0" class="px-3 py-2.5 text-slate-400 text-xs">
+                                Kelas tidak ditemukan.
+                            </div>
+                            <button
+                                v-for="c in filteredClasses"
+                                :key="c.id"
+                                type="button"
+                                @mousedown.prevent="selectClass(c)"
+                                class="w-full text-left px-3 py-2 hover:bg-red-50 transition cursor-pointer"
+                                :class="c.id === selectedClassId ? 'bg-red-50/80 text-red-800 font-bold' : 'text-slate-700'"
+                            >
+                                <div class="text-xs font-bold">{{ c.siakad_class_id }} - {{ c.course?.name }}</div>
+                                <div class="text-[10px] text-slate-500">{{ c.class_code }} &bull; {{ c.lecturer?.name || '-' }}</div>
+                            </button>
+                        </div>
                     </div>
                     <div>
                         <label class="font-black uppercase text-[10px] text-slate-500 block mb-1">Pertemuan</label>
