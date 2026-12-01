@@ -95,6 +95,20 @@ const handleDelete = (attendance) => {
     });
 };
 
+const handleRowAction = (attendance, event) => {
+    const action = event.target.value;
+    event.target.value = '';
+    if (!action) return;
+
+    if (['hadir', 'izin', 'sakit', 'alpa'].includes(action)) {
+        handleCorrect(attendance, action);
+    } else if (action === 'move') {
+        openMoveModal(attendance);
+    } else if (action === 'delete') {
+        handleDelete(attendance);
+    }
+};
+
 // Modal Pindah Kelas / Pertemuan (jika tercatat di kelas yang keliru)
 const movingAttendance = ref(null);
 const moveForm = ref({
@@ -265,13 +279,20 @@ const submitAddAttendance = () => {
                                     </td>
                                     <td class="px-5 py-3 font-black uppercase text-slate-800">{{ att.status }}</td>
                                     <td class="px-5 py-3 text-slate-500">{{ att.notes || '-' }}</td>
-                                    <td class="px-5 py-3 text-right space-x-1 whitespace-nowrap">
-                                        <button type="button" @click="handleCorrect(att, 'hadir')" class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 font-bold text-[11px] cursor-pointer">Hadir</button>
-                                        <button type="button" @click="handleCorrect(att, 'izin')" class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800 font-bold text-[11px] cursor-pointer">Izin</button>
-                                        <button type="button" @click="handleCorrect(att, 'sakit')" class="px-2.5 py-1 rounded-lg bg-blue-100 text-blue-800 font-bold text-[11px] cursor-pointer">Sakit</button>
-                                        <button type="button" @click="handleCorrect(att, 'alpa')" class="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-800 font-bold text-[11px] cursor-pointer">Alpa</button>
-                                        <button type="button" @click="openMoveModal(att)" class="px-2.5 py-1 rounded-lg bg-slate-800 text-white font-bold text-[11px] cursor-pointer">Pindah Kelas</button>
-                                        <button type="button" @click="handleDelete(att)" class="px-2.5 py-1 rounded-lg bg-red-600 text-white font-bold text-[11px] cursor-pointer">Hapus</button>
+                                    <td class="px-5 py-3 text-right whitespace-nowrap">
+                                        <select
+                                            value=""
+                                            @change="handleRowAction(att, $event)"
+                                            class="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 cursor-pointer focus:border-red-600 focus:outline-none"
+                                        >
+                                            <option value="" disabled>Pilih Aksi...</option>
+                                            <option value="hadir">Ubah ke Hadir</option>
+                                            <option value="izin">Ubah ke Izin</option>
+                                            <option value="sakit">Ubah ke Sakit</option>
+                                            <option value="alpa">Ubah ke Alpa</option>
+                                            <option value="move">Pindah Kelas / Pertemuan</option>
+                                            <option value="delete">Hapus Presensi</option>
+                                        </select>
                                     </td>
                                 </tr>
                             </tbody>
